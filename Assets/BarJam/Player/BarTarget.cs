@@ -13,7 +13,13 @@ namespace BarJam
 
         public void Hit()
         {
-            if (kind != TargetKind.Customer)
+            if (kind == TargetKind.Customer)
+                return;
+
+            // Bottles with a BottleShatter explode into glass; everything else just disappears.
+            if (TryGetComponent(out BarJam.FX.BottleShatter shatter))
+                shatter.Shatter();
+            else
                 gameObject.SetActive(false);
         }
     }
