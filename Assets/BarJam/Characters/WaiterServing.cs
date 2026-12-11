@@ -48,11 +48,21 @@ namespace BarJam.Characters
         // other waiters, refreshed twice a second
         WindmillWalker[] _others = new WindmillWalker[0];
         float _othersTime = -1f;
+        readonly List<Transform> _otherT = new List<Transform>();
+        /// <summary>Every character and the player: nobody walks through them.</summary>
+        List<Transform> OthersT { get { var _ = All; return _otherT; } }
         WindmillWalker[] All
         {
             get
             {
-                if (Time.time - _othersTime > 0.5f) { _others = FindObjectsByType<WindmillWalker>(FindObjectsInactive.Exclude); _othersTime = Time.time; }
+                if (Time.time - _othersTime > 0.5f)
+                {
+                    _others = FindObjectsByType<WindmillWalker>(FindObjectsInactive.Exclude); _othersTime = Time.time;
+                    _otherT.Clear();
+                    foreach (var o in _others) _otherT.Add(o.transform);
+                    var pl = FindAnyObjectByType<BarJam.BarPlayerController>();
+                    if (pl != null) _otherT.Add(pl.transform);
+                }
                 return _others;
             }
         }
@@ -86,6 +96,62 @@ namespace BarJam.Characters
                 return;
             }
             if (!holdServing) StartCoroutine(ServeLoop());
+        }
+
+        // ------------------------------------------------------------------ tray put down / picked up (for shoving)
+
+        /// <summary>While true the waiter stands still (he is busy, for example shoving someone).</summary>
+        [HideInInspector] public bool freeze;
+        bool _trayDown;
+        Transform _trayParent;
+        Vector3 _trayPos, _trayScale;
+        Quaternion _trayRot;
+
+        /// <summary>He puts the tray (and the drinks on it) on the floor next to him.</summary>
+        public IEnumerator PutTrayDown()
+        {
+            if (_tray == null || _trayDown) yield break;
+            var rh = transform.Find("right_hand");
+            Vector3 rest = rh.localPosition;
+            _trayParent = _tray.parent; _trayPos = _tray.localPosition; _trayRot = _tray.localRotation; _trayScale = _tray.localScale;
+            _trayDown = true;
+            Vector3 target = transform.position - transform.right * 0.9f;
+            yield return MoveTransform(rh, transform.position + Vector3.up * 0.25f - transform.right * 0.5f, 0.3f);
+            var rs = _tray.GetComponentsInChildren<Renderer>();
+            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+            _onTray.RemoveAll(d => d == null);
+            foreach (var d in _onTray) d.transform.SetParent(_tray, true);      // the drinks stay on the tray
+            _tray.SetParent(null, true);
+            _tray.position += new Vector3(target.x - b.center.x, 0.02f - b.min.y, target.z - b.center.z);
+            yield return MoveTransform(rh, transform.TransformPoint(rest), 0.25f);
+            rh.localPosition = rest;
+        }
+
+        /// <summary>He takes the tray (and its drinks) back in his right hand.</summary>
+        public IEnumerator PickTrayUp()
+        {
+            if (_tray == null || !_trayDown) yield break;
+            var rh = transform.Find("right_hand");
+            Vector3 rest = rh.localPosition;
+            yield return MoveTransform(rh, _tray.position + Vector3.up * 0.15f, 0.3f);
+            var drinks = new List<Transform>();
+            foreach (Transform c in _tray) drinks.Add(c);
+            _tray.SetParent(_trayParent, false);
+            _tray.localPosition = _trayPos; _tray.localRotation = _trayRot; _tray.localScale = _trayScale;
+            yield return MoveTransform(rh, transform.TransformPoint(rest), 0.25f);
+            rh.localPosition = rest;
+            _trayDown = false;
+        }
+
+        static IEnumerator MoveTransform(Transform t, Vector3 target, float time)
+        {
+            Vector3 from = t.position;
+            for (float e = 0f; e < time; e += Time.deltaTime)
+            {
+                t.position = Vector3.Lerp(from, target, Mathf.SmoothStep(0f, 1f, e / time));
+                yield return null;
+            }
+            t.position = target;
         }
 
         public Vector3 Home => _home;
@@ -165,6 +231,7 @@ namespace BarJam.Characters
                 float cz = (row - (rows - 1) * 0.5f) * dz;
                 Vector3 centre = tb.center + transform.right * cx + transform.forward * cz;
                 PlaceOnSurface(go, tb.max.y, centre);
+                go.transform.SetParent(_tray, true);                // glued to the tray: it follows every move of the hand
                 _onTray.Add(go);
                 StartCoroutine(Pop(go));
                 yield return new WaitForSeconds(0.12f);
@@ -271,12 +338,12 @@ namespace BarJam.Characters
         public Vector3 Steer(Transform self, Vector3 desired, out bool close)
         {
             Vector3 steer = Vector3.zero;
-            WindmillWalker nearest = null; float nearestD = float.MaxValue;
+            Transform nearest = null; float nearestD = float.MaxValue;
             close = false;
-            foreach (var other in All)
+            foreach (var other in OthersT)
             {
-                if (other == null || other.transform == self) continue;
-                Vector3 away = self.position - other.transform.position; away.y = 0f;
+                if (other == null || other == self) continue;
+                Vector3 away = self.position - other.position; away.y = 0f;
                 float d = away.magnitude;
                 if (d >= avoidRadius || d < 1e-4f) continue;
                 float w = 1f - d / avoidRadius;
@@ -305,6 +372,7 @@ namespace BarJam.Characters
             float blocked = 0f;
             while (true)
             {
+                while (freeze) { _walker.externalSpeed = 0f; yield return null; }
                 Vector3 to = target - transform.position; to.y = 0f;
                 float dist = to.magnitude;
                 if (dist < 0.05f) break;
