@@ -19,6 +19,12 @@ namespace BarJam.FX
         [Tooltip("Seconds before the bottle comes back. 0 or less = it never respawns.")]
         public float respawnDelay = 3f;
 
+        [Tooltip("Destroy the object after it shatters (for bottles that are spawned, like the ones the waiter brings).")]
+        public bool destroyAfterShatter = false;
+
+        /// <summary>Raised when the bottle shatters (a customer holding it can get angry).</summary>
+        public System.Action shattered;
+
         bool _broken;
         Vector3 _homePos;
         Quaternion _homeRot;
@@ -38,14 +44,26 @@ namespace BarJam.FX
             _rb = GetComponent<Rigidbody>();
         }
 
+        public bool IsBroken => _broken;
+
+        /// <summary>Makes a broken bottle come back where it is (no teleport), for bottles that move.</summary>
+        public void Restore()
+        {
+            if (!_broken) return;
+            SetVisible(true);
+            _broken = false;
+        }
+
         public void Shatter() => Shatter(GetCenter(), Vector3.up);
 
         public void Shatter(Vector3 point, Vector3 normal)
         {
             if (_broken) return;
             _broken = true;
+            shattered?.Invoke();
             GlassShatterFX.Spawn(fxPrefab, point, normal, liquidColor, scale);
             SetVisible(false);
+            if (destroyAfterShatter) { Destroy(gameObject); return; }
             if (respawnDelay > 0f) StartCoroutine(Respawn());
         }
 

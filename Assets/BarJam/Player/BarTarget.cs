@@ -14,7 +14,12 @@ namespace BarJam
         public void Hit()
         {
             if (kind == TargetKind.Customer)
+            {
+                // customers do not disappear, but they can react (a viking getting red...)
+                foreach (var reaction in GetComponents<IShotReaction>())
+                    reaction.OnShot();
                 return;
+            }
 
             // Bottles with a BottleShatter explode into glass; everything else just disappears.
             if (TryGetComponent(out BarJam.FX.BottleShatter shatter))
