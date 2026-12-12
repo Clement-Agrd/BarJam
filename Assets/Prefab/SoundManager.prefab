@@ -44,7 +44,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7feadda0b523c384c9cc9a8bfc905244, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SoundManager
-  musics: []
+  musics:
+  - musicName: UI
+    sound:
+      _entity: {fileID: 11400000, guid: 7038b2fad7833344f991074f0300bcf8, type: 2}
+      ID: 0
+      <DebugObject>k__BackingField: {fileID: 1082981732132405367}
   sfx:
   - soundName: Gun
     sound:
@@ -54,5 +59,30 @@ MonoBehaviour:
   - soundName: Glass
     sound:
       _entity: {fileID: 11400000, guid: 2d5bc4d764594564d9d1fd3dea5959d3, type: 2}
+      ID: 0
+      <DebugObject>k__BackingField: {fileID: 1082981732132405367}
+  - soundName: Scream1
+    sound:
+      _entity: {fileID: 11400000, guid: 94d8ad26f64e1024e9fb80346f27561e, type: 2}
+      ID: 0
+      <DebugObject>k__BackingField: {fileID: 1082981732132405367}
+  - soundName: Scream2
+    sound:
+      _entity: {fileID: 11400000, guid: 37d170ad2322a0f4aa60168bd188749b, type: 2}
+      ID: 0
+      <DebugObject>k__BackingField: {fileID: 1082981732132405367}
+  - soundName: Scream3
+    sound:
+      _entity: {fileID: 11400000, guid: cb16d7e23ad58de4b97b72c99d3eb6d7, type: 2}
+      ID: 0
+      <DebugObject>k__BackingField: {fileID: 1082981732132405367}
+  - soundName: Scream4
+    sound:
+      _entity: {fileID: 11400000, guid: 5ad4fe777ef33f54387da139b0c7d6f6, type: 2}
+      ID: 0
+      <DebugObject>k__BackingField: {fileID: 1082981732132405367}
+  - soundName: Scream5
+    sound:
+      _entity: {fileID: 11400000, guid: 357bce3623346e74d8eca258e7f106b7, type: 2}
       ID: 0
       <DebugObject>k__BackingField: {fileID: 1082981732132405367}
