@@ -40,7 +40,7 @@ namespace BarJam
         [SerializeField] private Weapon[] weapons =
         {
             new Weapon { name = "Pistolet", interval = 0.22f, spread = 1.35f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f, projectileScale = 1f },
-            new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f, aimFieldOfView = 40f, damageProfile = DamageProfile.Rifle },
+            new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f, aimFieldOfView = 22f, damageProfile = DamageProfile.Rifle },
             new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f, damageProfile = DamageProfile.Shotgun }
         };
 
@@ -200,11 +200,13 @@ namespace BarJam
             Vector2 aimOffset = projectileCount == 1 && spread > 0f ? UnityEngine.Random.insideUnitCircle * spread : Vector2.zero;
             Vector3 direction = aim.rotation * new Vector3(aimOffset.x, aimOffset.y, 1f).normalized;
             Vector3 origin = aim.position;
+            Vector3 scanDirection = direction;              // straight from the camera, before the muzzle correction
             if (weapon.projectilePrefab != null)
                 AimFromMuzzle(weapon, aim, ref origin, ref direction);
 
             int damageIndex = weapon.damageProfile == DamageProfile.FromSlot ? weaponIndex : (int)weapon.damageProfile - 1;
             bool useConeDamage = damageIndex == (int)DamageProfile.Shotgun - 1;
+            bool hitscan = weapon.aimFieldOfView > 0f;      // zoom weapon = hit scan
             var shot = new Shot(this, damageIndex, projectileCount);
             if (useConeDamage) shot.ResolveCone(aim.position, aim.forward);
 
@@ -219,6 +221,13 @@ namespace BarJam
                     pelletDirection = cone * new Vector3(Mathf.Cos(angle) * spread, Mathf.Sin(angle) * spread, 1f).normalized;
                 }
 
+                if (hitscan)
+                {
+                    // instant hit from the camera (the sniper): no travel time
+                    shot.Resolve(Physics.Raycast(aim.position, i == 0 ? scanDirection : pelletDirection, out RaycastHit scanHit, weapon.range, hitLayers,
+                        QueryTriggerInteraction.Ignore) ? scanHit.collider : null);
+                }
+                else
                 if (weapon.projectilePrefab != null)
                     LaunchProjectile(weapon, shot, origin, pelletDirection, useConeDamage);
                 else if (!useConeDamage)

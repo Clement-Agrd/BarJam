@@ -93,7 +93,7 @@ LightmapSettings:
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
-  m_LightingDataAsset: {fileID: 112000000, guid: 1eb59154190733c49bb774c3c227b277, type: 2}
+  m_LightingDataAsset: {fileID: 112000000, guid: 4d55a81765ffc54489ba05ee1e9c6ae2, type: 2}
   m_LightingSettings: {fileID: 0}
 --- !u!196 &4
 NavMeshSettings:
@@ -23601,7 +23601,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1670958691830293626, guid: 172100d506ceda54e8e81f273fbf7251, type: 3}
       propertyPath: gameplayMusic
-      value:
+      value: 
       objectReference: {fileID: 8300000, guid: cf7565a5a2980a2478d2de8908625953, type: 3}
     - target: {fileID: 4426134193381436430, guid: 172100d506ceda54e8e81f273fbf7251, type: 3}
       propertyPath: m_LocalPosition.x
@@ -28462,6 +28462,72 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1252475958}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1244498459
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1244498461}
+  - component: {fileID: 1244498460}
+  m_Layer: 0
+  m_Name: Reflection Probe
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 2147483647
+  m_IsActive: 1
+--- !u!215 &1244498460
+ReflectionProbe:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1244498459}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Type: 0
+  m_Mode: 0
+  m_RefreshMode: 0
+  m_TimeSlicingMode: 0
+  m_Resolution: 512
+  m_UpdateFrequency: 0
+  m_BoxSize: {x: 34.653366, y: 10, z: 40.94464}
+  m_BoxOffset: {x: 9.798077, y: 0, z: 1.1772738}
+  m_NearClip: 0.3
+  m_FarClip: 1000
+  m_ShadowDistance: 100
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IntensityMultiplier: 1
+  m_ExposureValue: 0
+  m_BlendDistance: 1
+  m_HDR: 1
+  m_BoxProjection: 1
+  m_RenderDynamicObjects: 0
+  m_UseOcclusionCulling: 1
+  m_Importance: 1
+  m_CustomBakedTexture: {fileID: 0}
+--- !u!4 &1244498461
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1244498459}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -11.905, y: 2.54, z: -1.23756}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1245364184
 GameObject:
@@ -46679,6 +46745,26 @@ PrefabInstance:
       propertyPath: drinkingPenaltyPerSecond
       value: 6
       objectReference: {fileID: 0}
+    - target: {fileID: 6121506586380583598, guid: 3e504575247a1f441977218b59f0c617, type: 3}
+      propertyPath: orthographic
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6121506586380583598, guid: 3e504575247a1f441977218b59f0c617, type: 3}
+      propertyPath: m_FOVAxisMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6121506586380583598, guid: 3e504575247a1f441977218b59f0c617, type: 3}
+      propertyPath: m_BackGroundColor.b
+      value: 0.22264141
+      objectReference: {fileID: 0}
+    - target: {fileID: 6121506586380583598, guid: 3e504575247a1f441977218b59f0c617, type: 3}
+      propertyPath: m_BackGroundColor.g
+      value: 0.1474474
+      objectReference: {fileID: 0}
+    - target: {fileID: 6121506586380583598, guid: 3e504575247a1f441977218b59f0c617, type: 3}
+      propertyPath: m_BackGroundColor.r
+      value: 0.2017542
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -46727,10 +46813,10 @@ MonoBehaviour:
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
   m_RenderPostProcessing: 1
-  m_Antialiasing: 0
+  m_Antialiasing: 2
   m_AntialiasingQuality: 2
-  m_StopNaN: 0
-  m_Dithering: 0
+  m_StopNaN: 1
+  m_Dithering: 1
   m_ClearDepth: 1
   m_AllowXRRendering: 1
   m_AllowHDROutput: 1
@@ -51783,3 +51869,4 @@ SceneRoots:
   - {fileID: 858879905}
   - {fileID: 542936695}
   - {fileID: 1041071151}
+  - {fileID: 1244498461}
