@@ -42,7 +42,8 @@ namespace BarJam
             float previousDrinkTime = Mathf.Clamp(bottleAge - timeBeforeDrinking, 0f, drinkingDuration);
             bottleAge += deltaTime;
             float drinkTime = Mathf.Clamp(bottleAge - timeBeforeDrinking, 0f, drinkingDuration);
-            drinkPenaltyReceiver.ReportDrinking(drinkTime - previousDrinkTime);
+            if (bottle.Kind == BarTarget.TargetKind.Alcohol)
+                drinkPenaltyReceiver.ReportDrinking(drinkTime - previousDrinkTime);
             if (drinkingIndicator != null)
                 drinkingIndicator.SetActive(drinkTime > 0f && drinkTime < drinkingDuration);
 

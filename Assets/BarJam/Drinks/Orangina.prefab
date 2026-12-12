@@ -107,7 +107,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3525de2048f7e1446bc73892330412f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BarJam.BarTarget
-  kind: 1
+  kind: 3
 --- !u!114 &2985501743243836829
 MonoBehaviour:
   m_ObjectHideFlags: 0

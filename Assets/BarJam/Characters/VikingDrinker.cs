@@ -27,6 +27,7 @@ namespace BarJam.Characters
         [Tooltip("How far the drink is tilted when drinking (degrees).")]
         public float tiltAngle = 100f;
         public float handMoveTime = 0.5f;
+        [SerializeField] private BarRunState runState;
 
         WindmillWalker _walker;
         Transform _hand, _head;
@@ -143,7 +144,10 @@ namespace BarJam.Characters
             float tin = 0.5f * moveScale;
             for (float t = 0f; t < tin; t += Time.deltaTime) { _tilt = Mathf.SmoothStep(0f, tiltAngle, t / tin); yield return null; }
             _tilt = tiltAngle;
-            yield return new WaitForSeconds(drinkSecs);
+            if (runState != null && drink != null && drink.TryGetComponent(out BarTarget target) && target.Kind == BarTarget.TargetKind.Alcohol)
+                yield return DrinkAlcohol(drink, drinkSecs);
+            else
+                yield return new WaitForSeconds(drinkSecs);
             float tout = 0.4f * moveScale;
             for (float t = 0f; t < tout; t += Time.deltaTime) { _tilt = Mathf.SmoothStep(tiltAngle, 0f, t / tout); yield return null; }
             _tilt = 0f;
@@ -154,6 +158,21 @@ namespace BarJam.Characters
             if (gone != null) { if (destroyAfter) Destroy(gone); else gone.SetActive(false); }
 
             yield return ReturnHand(moveScale);
+        }
+
+        IEnumerator DrinkAlcohol(GameObject drink, float remaining)
+        {
+            var shatter = drink.GetComponent<FX.BottleShatter>();
+            while (remaining > 0f)
+            {
+                yield return null;
+                if (drink == null || !drink.activeInHierarchy || (shatter != null && shatter.IsBroken))
+                    yield break;
+
+                float consumedTime = Mathf.Min(remaining, Time.deltaTime);
+                runState.ReportDrinking(consumedTime);
+                remaining -= consumedTime;
+            }
         }
 
         GameObject FindDrink()

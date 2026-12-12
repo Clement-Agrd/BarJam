@@ -7,7 +7,7 @@ namespace BarJam.Characters
 {
     /// <summary>
     /// Shot-drinking contest. The waiter who spawns holding the shot board puts his tray down, runs to the contest table
-    /// and puts the board on it. Two vikings drink the shots as fast as they can, and ~80% of the vikings gather
+    /// and puts the board on it. Two vikings drink the shots as fast as they can, and up to three vikings gather
     /// around the table to watch. Afterwards everybody goes back to what he was doing. It starts again after a while.
     /// </summary>
     public class ShotContest : MonoBehaviour
@@ -22,7 +22,7 @@ namespace BarJam.Characters
 
         [Header("Contest")]
         [Range(0f, 1f)] public float crowdShare = 0.8f;
-        public float crowdRadius = 1.9f;
+        public float crowdRadius = 3.2f;
         public float duelistDistance = 1.15f;
         public float runSpeed = 5f;
         public float vikingSpeed = 2.6f;
@@ -90,6 +90,13 @@ namespace BarJam.Characters
                     _vikings.Add(p);
                 }
             }
+            var serviceTable = contestTable.GetComponentInParent<CustomerTable>();
+            if (serviceTable != null)
+            {
+                serviceTable.eventLock = true;
+                serviceTable.ClearDrinks();
+            }
+
             if (!_brought)
             {
                 _brought = true;
@@ -98,6 +105,7 @@ namespace BarJam.Characters
                 bringer.noShove = false;
             }
             yield return RunContest();
+            if (serviceTable != null) serviceTable.eventLock = false;
         }
 
         void LateUpdate()
@@ -199,26 +207,27 @@ namespace BarJam.Characters
             Vector3 top = TableTop;
             var c = new Vector3(top.x, 0f, top.z);
 
-            // two duelists: the drinkers closest to the table; ~80% of all vikings take part
+            // Two duelists at the table, with a small group of spectators further back.
             var drinkers = _vikings.Where(v => v.drinker != null).OrderBy(v => (v.homePos - c).sqrMagnitude).ToList();
             if (drinkers.Count < 2) yield break;
             var a = drinkers[0]; var b = drinkers[1];
-            var others = _vikings.Where(v => v != a && v != b).OrderBy(_ => Random.value).ToList();
-            int total = Mathf.Max(2, Mathf.RoundToInt(_vikings.Count * crowdShare));
-            var crowd = EventUtil.Balanced(others, p => p.drinker != null ? (object)p.drinker.table : null, Mathf.Clamp(total - 2, 0, others.Count));
+            var others = drinkers.Where(v => v != a && v != b).ToList();
+            int spectatorCount = Mathf.Clamp(Mathf.RoundToInt(drinkers.Count * crowdShare) - 2, 0, Mathf.Min(3, others.Count));
+            var crowd = others.Take(spectatorCount).ToArray();
+            var participants = new[] { a, b }.Concat(crowd).ToArray();
 
-            foreach (var v in _vikings) if (v.drinker != null) v.drinker.paused = true;
+            foreach (var participant in participants) participant.drinker.paused = true;
             float wait = 0f;
-            while (wait < 8f && _vikings.Any(v => v.drinker != null && !v.drinker.IsIdleWhilePaused)) { wait += Time.deltaTime; yield return null; }
+            while (wait < 8f && participants.Any(v => !v.drinker.IsIdleWhilePaused)) { wait += Time.deltaTime; yield return null; }
 
             // everybody goes to his place
             Vector3 west = c + Vector3.left * duelistDistance, east = c + Vector3.right * duelistDistance;
             _moving = 0;
             StartCoroutine(Go(a, west, Vector3.right, vikingSpeed * 1.4f));
             StartCoroutine(Go(b, east, Vector3.left, vikingSpeed * 1.4f));
-            for (int i = 0; i < crowd.Count; i++)
+            for (int i = 0; i < crowd.Length; i++)
             {
-                float t = (i + 0.5f) / crowd.Count * 280f;
+                float t = (i + 0.5f) / crowd.Length * 280f;
                 float ang = (t < 140f ? 20f + t : 200f + (t - 140f)) * Mathf.Deg2Rad;
                 Vector3 pos = c + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * (crowdRadius + Random.Range(-0.1f, 0.3f));
                 StartCoroutine(Go(crowd[i], pos, c - pos, vikingSpeed));
@@ -251,10 +260,10 @@ namespace BarJam.Characters
 
             // everybody goes back
             _moving = 0;
-            foreach (var p in new[] { a, b }.Concat(crowd))
+            foreach (var p in participants)
                 StartCoroutine(Go(p, p.homePos, Vector3.zero, vikingSpeed, true));
             while (_moving > 0) yield return null;
-            foreach (var v in _vikings) if (v.drinker != null) { v.drinker.paused = false; }
+            foreach (var participant in participants) participant.drinker.paused = false;
         }
 
         IEnumerator Duel(Person p, List<Transform> mine, System.Action<Person> done, System.Action<int> count)
