@@ -5,7 +5,7 @@ namespace BarJam
     [DisallowMultipleComponent]
     public sealed class BarTarget : MonoBehaviour
     {
-        public enum TargetKind { Alcohol, Water, Customer }
+        public enum TargetKind { Alcohol, Water, Customer, Soda }
 
         [SerializeField] private TargetKind kind;
         [Tooltip("Hits needed to break this target, per weapon (0 = Pistolet, 1 = Fusil de précision, 2 = Fusil à pompe). " +
@@ -23,15 +23,21 @@ namespace BarJam
         /// <summary>Hit that breaks the target at once.</summary>
         public void Hit() => Hit(-1);
 
-        public void Hit(int weaponIndex)
+        public void Hit(int weaponIndex) => ApplyHit(weaponIndex);
+
+        internal bool ApplyHit(int weaponIndex)
         {
             if (kind == TargetKind.Customer)
             {
                 // customers do not disappear, but they can react (a viking getting red...)
                 foreach (var reaction in GetComponents<IShotReaction>())
                     reaction.OnShot();
-                return;
+                return true;
             }
+
+            TryGetComponent(out BarJam.FX.BottleShatter shatter);
+            if (shatter != null && shatter.IsBroken)
+                return false;
 
             // tough targets (barrels) need several hits, depending on the weapon
             if (weaponIndex >= 0 && hitsToBreak != null && weaponIndex < hitsToBreak.Length && hitsToBreak[weaponIndex] > 1)
@@ -40,16 +46,18 @@ namespace BarJam
                 if (Damage < 0.999f)
                 {
                     damaged?.Invoke(Damage);
-                    return;
+                    return false;
                 }
             }
             Damage = 1f;
 
             // Bottles with a BottleShatter explode into glass; everything else just disappears.
-            if (TryGetComponent(out BarJam.FX.BottleShatter shatter))
+            if (shatter != null)
                 shatter.Shatter();
             else
                 gameObject.SetActive(false);
+
+            return true;
         }
     }
 }

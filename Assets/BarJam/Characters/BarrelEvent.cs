@@ -55,6 +55,7 @@ namespace BarJam.Characters
         bool _broken, _stop;
         int _moving, _drinking;
         readonly List<GameObject> _cups = new List<GameObject>();
+        bool BarrelAvailable => !_broken && _barrel != null && _barrel.gameObject.activeInHierarchy;
 
         public IEnumerator Run(Kind kind)
         {
@@ -108,41 +109,57 @@ namespace BarJam.Characters
             _barrel.gameObject.name = prefab.name;
             Vector3 fullScale = _barrel.localScale;
             _mode = 1;
-            for (float t = 0f; t < 0.35f; t += Time.deltaTime) { _barrel.localScale = fullScale * Mathf.SmoothStep(0f, 1f, t / 0.35f); yield return null; }
-            _barrel.localScale = fullScale;
             var bt = _barrel.GetComponent<BarTarget>();
             var bs = _barrel.GetComponent<BarJam.FX.BottleShatter>();
             if (bs != null) bs.shattered += () => _broken = true;
-            if (bt != null) bt.damaged += _ => StartCoroutine(Wobble(fullScale));
+            for (float t = 0f; t < 0.35f && BarrelAvailable; t += Time.deltaTime)
+            {
+                _barrel.localScale = fullScale * Mathf.SmoothStep(0f, 1f, t / 0.35f);
+                yield return null;
+            }
+            if (BarrelAvailable)
+            {
+                _barrel.localScale = fullScale;
+                if (bt != null) bt.damaged += _ => StartCoroutine(Wobble(fullScale));
+            }
 
             // 4. he carries it to the table; the vikings go there too
-            Vector3 center = new Vector3(table.Center.x, 0f, table.Center.z);
-            for (int i = 0; i < vikings.Count; i++)
+            if (BarrelAvailable)
             {
-                float ang = (90f + 360f * (i + 0.5f) / vikings.Count) * Mathf.Deg2Rad;        // the +Z side stays free for the waiter
-                Vector3 pos = center + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * gatherRadius;
-                StartCoroutine(Gather(vikings[i], pos, center - pos));
+                Vector3 center = new Vector3(table.Center.x, 0f, table.Center.z);
+                for (int i = 0; i < vikings.Count; i++)
+                {
+                    float ang = (90f + 360f * (i + 0.5f) / vikings.Count) * Mathf.Deg2Rad;        // the +Z side stays free for the waiter
+                    Vector3 pos = center + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * gatherRadius;
+                    StartCoroutine(Gather(vikings[i], pos, center - pos));
+                }
+                float oldSpeed = carrier.walkSpeed;
+                carrier.walkSpeed = carrySpeed;
+                yield return carrier.WalkTo(table.StandPoint(table.Center, 0.75f));
+                carrier.walkSpeed = oldSpeed;
             }
-            float oldSpeed = carrier.walkSpeed;
-            carrier.walkSpeed = carrySpeed;
-            yield return carrier.WalkTo(table.StandPoint(table.Center, 0.75f));
-            carrier.walkSpeed = oldSpeed;
-            yield return carrier.FaceDirection(table.Center - w0.position);
 
             // 5. he puts the barrel on the table
-            _mode = 2;
-            yield return PutOnTable(table);
+            if (BarrelAvailable)
+            {
+                yield return carrier.FaceDirection(table.Center - w0.position);
+                _mode = 2;
+                yield return PutOnTable(table);
+            }
             _mode = 0;
             _wL.localPosition = wLRest; _wR.localPosition = wRRest;          // hands back to their place
             StartCoroutine(CarrierBack(carrier));
 
             // 6. the vikings serve themselves until the barrel is broken
             while (_moving > 0) yield return null;
-            Vector3 top = new Vector3(table.Center.x, table.TopY, table.Center.z);
-            foreach (var v in vikings) StartCoroutine(DrinkLoop(v, top, cupPrefab));
-            float t0 = Time.time;
-            float limit = kind == Kind.Water ? waterMaxDuration : maxDuration;
-            while (!_broken && _barrel != null && (limit <= 0f || Time.time < t0 + limit)) yield return null;
+            if (BarrelAvailable)
+            {
+                Vector3 top = new Vector3(table.Center.x, table.TopY, table.Center.z);
+                foreach (var v in vikings) StartCoroutine(DrinkLoop(v, top, cupPrefab));
+                float t0 = Time.time;
+                float limit = kind == Kind.Water ? waterMaxDuration : maxDuration;
+                while (BarrelAvailable && (limit <= 0f || Time.time < t0 + limit)) yield return null;
+            }
             _stop = true;
             if (!_broken && _barrel != null) Destroy(_barrel.gameObject);       // nobody broke it: the barrel is taken away
             for (float t = 0f; t < 5f && _drinking > 0; t += Time.deltaTime) yield return null;
@@ -160,7 +177,7 @@ namespace BarJam.Characters
 
         void LateUpdate()
         {
-            if (_mode == 0 || _barrel == null || _carrier == null) return;
+            if (_mode == 0 || !BarrelAvailable || _carrier == null) return;
             var w = _carrier.transform;
             Vector3 right = -w.right;                                       // the model's front is -Z, its right is -X
             if (_mode == 1)
@@ -188,6 +205,8 @@ namespace BarJam.Characters
 
         IEnumerator PutOnTable(CustomerTable table)
         {
+            if (!BarrelAvailable) yield break;
+
             Vector3 from = _barrel.position; Quaternion fromRot = _barrel.rotation;
             Quaternion upRot = Quaternion.identity;
             // where the barrel stands once upright: its bottom on the tabletop, its centre over the table centre
@@ -200,19 +219,23 @@ namespace BarJam.Characters
             Vector3 over = final + Vector3.up * 0.3f;
 
             const float T1 = 1.0f, T2 = 0.35f;
-            for (float t = 0f; t < T1; t += Time.deltaTime)
+            for (float t = 0f; t < T1 && BarrelAvailable; t += Time.deltaTime)
             {
                 float k = Mathf.SmoothStep(0f, 1f, t / T1);
                 _barrel.position = Vector3.Lerp(from, over, k);
                 _barrel.rotation = Quaternion.Slerp(fromRot, upRot, k);
                 yield return null;
             }
-            for (float t = 0f; t < T2; t += Time.deltaTime)
+            for (float t = 0f; t < T2 && BarrelAvailable; t += Time.deltaTime)
             {
                 _barrel.position = Vector3.Lerp(over, final, t / T2);
                 yield return null;
             }
-            _barrel.position = final; _barrel.rotation = upRot;
+            if (BarrelAvailable)
+            {
+                _barrel.position = final;
+                _barrel.rotation = upRot;
+            }
         }
 
         IEnumerator CarrierBack(WaiterServing carrier)
@@ -234,11 +257,11 @@ namespace BarJam.Characters
         {
             for (float t = 0f; t < 0.2f; t += Time.deltaTime)
             {
-                if (_barrel == null) yield break;
+                if (!BarrelAvailable) yield break;
                 _barrel.localScale = baseScale * (1f + 0.07f * Mathf.Sin(t / 0.2f * Mathf.PI));
                 yield return null;
             }
-            if (_barrel != null) _barrel.localScale = baseScale;
+            if (BarrelAvailable) _barrel.localScale = baseScale;
         }
 
         // ------------------------------------------------------------------ vikings
@@ -246,10 +269,10 @@ namespace BarJam.Characters
         IEnumerator DrinkLoop(Viking v, Vector3 top, GameObject cupPrefab)
         {
             _drinking++;
-            while (!_stop && _barrel != null)
+            while (!_stop && BarrelAvailable)
             {
                 yield return new WaitForSeconds(Random.Range(refillPause.x, refillPause.y));
-                if (_stop || _barrel == null) break;
+                if (_stop || !BarrelAvailable) break;
                 // he serves himself: a cup appears on the table in front of him
                 Vector3 dir = v.t.position - top; dir.y = 0f; dir.Normalize();
                 var cup = Instantiate(cupPrefab);
@@ -260,6 +283,7 @@ namespace BarJam.Characters
                 _cups.Add(cup);
                 StartCoroutine(Pop(cup));
                 yield return new WaitForSeconds(0.25f);
+                if (_stop || !BarrelAvailable) break;
                 if (cup == null) continue;
                 yield return v.drinker.DrinkRoutine(cup, drinkSpeed, drinkSeconds, true);
             }
@@ -282,16 +306,16 @@ namespace BarJam.Characters
         {
             _moving++;
             float wait = 0f;
-            while (wait < 8f && !v.drinker.IsIdleWhilePaused) { wait += Time.deltaTime; yield return null; }
-            yield return Walk(v, pos, 1f);
-            v.drinker.FaceDirection(look);
+            while (wait < 8f && BarrelAvailable && !v.drinker.IsIdleWhilePaused) { wait += Time.deltaTime; yield return null; }
+            if (BarrelAvailable) yield return Walk(v, pos, stopIfBarrelGone: true);
+            if (BarrelAvailable) v.drinker.FaceDirection(look);
             _moving--;
         }
 
         IEnumerator Return(Viking v)
         {
             _moving++;
-            yield return Walk(v, v.homePos, 1f);
+            yield return Walk(v, v.homePos);
             Quaternion end = v.homeRot;
             for (int i = 0; i < 90 && Quaternion.Angle(v.t.rotation, end) > 1f; i++)
             {
@@ -305,7 +329,7 @@ namespace BarJam.Characters
         }
 
         // walks to 'pos' avoiding tables and other characters
-        IEnumerator Walk(Viking v, Vector3 pos, float speedScale)
+        IEnumerator Walk(Viking v, Vector3 pos, bool stopIfBarrelGone = false)
         {
             pos.y = v.t.position.y;
             var path = _carrier.PlanPath(v.t.position, pos);
@@ -315,18 +339,24 @@ namespace BarJam.Characters
                 Vector3 target = path[i];
                 while (Time.time < giveUp)
                 {
+                    if (stopIfBarrelGone && !BarrelAvailable)
+                    {
+                        v.walker.externalSpeed = 0f;
+                        yield break;
+                    }
                     Vector3 to = target - v.t.position; to.y = 0f;
                     float d = to.magnitude;
                     if (d < 0.06f) break;
                     Vector3 dir = _carrier.Steer(v.t, to / d, out bool tooClose);
-                    float sp = Mathf.Min(vikingSpeed * speedScale, d * 6f + 0.6f) * (tooClose ? 0.5f : 1f);
+                    float sp = Mathf.Min(vikingSpeed, d * 6f + 0.6f) * (tooClose ? 0.5f : 1f);
                     v.walker.externalSpeed = sp;
                     v.t.position += dir * Mathf.Min(sp * Time.deltaTime, d);
                     v.t.rotation = Quaternion.RotateTowards(v.t.rotation, Quaternion.LookRotation(v.walker.frontIsNegativeZ ? -dir : dir, Vector3.up), 540f * Time.deltaTime);
                     yield return null;
                 }
             }
-            v.t.position = new Vector3(pos.x, v.t.position.y, pos.z);
+            if (!stopIfBarrelGone || BarrelAvailable)
+                v.t.position = new Vector3(pos.x, v.t.position.y, pos.z);
             v.walker.externalSpeed = 0f;
         }
 

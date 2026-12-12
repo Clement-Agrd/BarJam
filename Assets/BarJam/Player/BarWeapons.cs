@@ -18,12 +18,13 @@ namespace BarJam
             [Min(1)] public int projectiles;
             [Min(1f)] public float range;
             public bool repeatWhileHeld;
-            public BarPistolProjectile projectilePrefab;
+            public BarProjectile projectilePrefab;
             public Transform muzzle;
             [Min(1f)] public float projectileSpeed;
+            [Min(0.1f)] public float projectileScale;
         }
 
-        public enum ShotResult { Miss, Alcohol, Error }
+        public enum ShotResult { Miss, Alcohol, Error, Damaged }
 
         [SerializeField] private Camera view;
         [SerializeField] private LayerMask hitLayers = Physics.DefaultRaycastLayers;
@@ -31,12 +32,69 @@ namespace BarJam
         [SerializeField] private GameObject[] models = Array.Empty<GameObject>();
         [SerializeField] private Weapon[] weapons =
         {
-            new Weapon { name = "Pistolet", interval = 0.22f, spread = 1.65f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f },
-            new Weapon { name = "Fusil de précision", interval = 0.9f, spread = 0f, projectiles = 1, range = 55f },
-            new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 7f, projectiles = 8, range = 16f }
+            new Weapon { name = "Pistolet", interval = 0.22f, spread = 1.65f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f, projectileScale = 1f },
+            new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f },
+            new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 8f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f }
         };
 
-        private readonly HashSet<BarTarget> targets = new();
+        internal sealed class Shot
+        {
+            private readonly BarWeapons owner;
+            private readonly int weaponIndex;
+            private readonly int projectileCount;
+            private readonly HashSet<BarTarget> targets = new();
+            private int remainingProjectiles;
+            private int pelletHits;
+
+            public bool IsActive => owner != null && !owner.run.IsGameOver;
+
+            public Shot(BarWeapons owner, int weaponIndex, int projectiles)
+            {
+                this.owner = owner;
+                this.weaponIndex = weaponIndex;
+                projectileCount = projectiles;
+                remainingProjectiles = projectiles;
+            }
+
+            public void Resolve(Collider hit)
+            {
+                if (!IsActive)
+                    return;
+
+                if (hit != null && hit.GetComponentInParent<BarTarget>() is BarTarget target && target.isActiveAndEnabled)
+                {
+                    pelletHits++;
+                    targets.Add(target);
+                }
+
+                if (--remainingProjectiles != 0)
+                    return;
+
+                bool fullVolley = projectileCount > 1 && pelletHits == projectileCount && targets.Count == 1;
+                int alcohol = 0;
+                int water = 0;
+                int customers = 0;
+                foreach (BarTarget struckTarget in targets)
+                {
+                    if (struckTarget == null || !struckTarget.isActiveAndEnabled)
+                        continue;
+
+                    if (!struckTarget.ApplyHit(fullVolley ? -1 : weaponIndex))
+                        continue;
+
+                    switch (struckTarget.Kind)
+                    {
+                        case BarTarget.TargetKind.Alcohol:
+                        case BarTarget.TargetKind.Soda: alcohol++; break;
+                        case BarTarget.TargetKind.Water: water++; break;
+                        case BarTarget.TargetKind.Customer: customers++; break;
+                    }
+                }
+
+                owner.ResolveShot(alcohol, water, customers, pelletHits > 0);
+            }
+        }
+
         private BarRunState run;
         private Vector3 modelRestPosition;
         private int weaponIndex;
@@ -87,86 +145,72 @@ namespace BarJam
             lastShot = Time.time;
             Transform aim = view.transform;
             float spread = Mathf.Tan(weapon.spread * Mathf.Deg2Rad);
+            int projectileCount = Mathf.Max(1, weapon.projectiles);
+            Vector2 aimOffset = projectileCount == 1 && spread > 0f ? UnityEngine.Random.insideUnitCircle * spread : Vector2.zero;
+            Vector3 direction = aim.rotation * new Vector3(aimOffset.x, aimOffset.y, 1f).normalized;
+            Vector3 origin = aim.position;
             if (weapon.projectilePrefab != null)
-            {
-                LaunchProjectile(weapon, aim, ShotDirection(aim, UnityEngine.Random.insideUnitCircle * spread));
-                return;
-            }
+                AimFromMuzzle(weapon, aim, ref origin, ref direction);
 
-            targets.Clear();
-            for (int i = 0; i < weapon.projectiles; i++)
+            var shot = new Shot(this, weaponIndex, projectileCount);
+            Quaternion cone = Quaternion.LookRotation(direction, aim.up);
+            float firstAngle = projectileCount > 1 ? UnityEngine.Random.Range(0f, 2f * Mathf.PI) : 0f;
+            for (int i = 0; i < projectileCount; i++)
             {
-                Vector2 offset = weapon.projectiles > 1 && i == 0 ? Vector2.zero : UnityEngine.Random.insideUnitCircle * spread;
-                if (Physics.Raycast(aim.position, ShotDirection(aim, offset), out RaycastHit hit, weapon.range, hitLayers, QueryTriggerInteraction.Ignore))
-                    AddTarget(hit.collider);
-            }
+                Vector3 pelletDirection = direction;
+                if (i > 0)
+                {
+                    float angle = firstAngle + (i - 1) * (2f * Mathf.PI / (projectileCount - 1));
+                    pelletDirection = cone * new Vector3(Mathf.Cos(angle) * spread, Mathf.Sin(angle) * spread, 1f).normalized;
+                }
 
-            ResolveTargets();
+                if (weapon.projectilePrefab != null)
+                    LaunchProjectile(weapon, shot, origin, pelletDirection);
+                else
+                    shot.Resolve(Physics.Raycast(origin, pelletDirection, out RaycastHit hit, weapon.range, hitLayers,
+                        QueryTriggerInteraction.Ignore) ? hit.collider : null);
+            }
         }
 
-        private void LaunchProjectile(Weapon weapon, Transform aim, Vector3 direction)
+        private void AimFromMuzzle(Weapon weapon, Transform aim, ref Vector3 origin, ref Vector3 direction)
         {
-            Vector3 origin = weapon.muzzle != null ? weapon.muzzle.position : aim.position;
+            if (weapon.muzzle == null || Physics.Linecast(origin, weapon.muzzle.position, hitLayers, QueryTriggerInteraction.Ignore))
+                return;
+
+            Vector3 muzzle = weapon.muzzle.position;
             Vector3 destination = aim.position + direction * weapon.range;
             if (Physics.Raycast(aim.position, direction, out RaycastHit aimHit, weapon.range, hitLayers, QueryTriggerInteraction.Ignore))
             {
+                if (aimHit.distance <= Vector3.Dot(muzzle - aim.position, direction))
+                    return;
+
                 destination = aimHit.point;
-                if (aimHit.distance <= Vector3.Dot(origin - aim.position, direction))
-                    origin = aim.position;
             }
 
-            if (Physics.Linecast(aim.position, origin, hitLayers, QueryTriggerInteraction.Ignore))
-                origin = aim.position;
+            origin = muzzle;
+            direction = (destination - muzzle).normalized;
+        }
 
-            Quaternion rotation = Quaternion.LookRotation(destination - origin);
-            BarPistolProjectile projectile = Instantiate(weapon.projectilePrefab, origin, rotation);
+        private void LaunchProjectile(Weapon weapon, Shot shot, Vector3 origin, Vector3 direction)
+        {
+            BarProjectile projectile = Instantiate(weapon.projectilePrefab, origin, Quaternion.LookRotation(direction));
             if (projectile.gameObject.scene != gameObject.scene)
                 SceneManager.MoveGameObjectToScene(projectile.gameObject, gameObject.scene);
-            projectile.Launch(this, hitLayers, Mathf.Max(1f, weapon.projectileSpeed), weapon.range);
+            projectile.transform.localScale *= weapon.projectileScale > 0f ? weapon.projectileScale : 1f;
+            projectile.Launch(shot, hitLayers, Mathf.Max(1f, weapon.projectileSpeed), weapon.range);
         }
 
-        internal void ResolveProjectile(Collider hit)
+        private void ResolveShot(int alcohol, int water, int customers, bool hitTarget)
         {
-            if (run.IsGameOver)
-                return;
-
-            targets.Clear();
-            if (hit != null)
-                AddTarget(hit);
-            ResolveTargets();
-        }
-
-        private void AddTarget(Collider hit)
-        {
-            if (hit.GetComponentInParent<BarTarget>() is BarTarget target && target.isActiveAndEnabled)
-                targets.Add(target);
-        }
-
-        private void ResolveTargets()
-        {
-            int alcohol = 0;
-            int water = 0;
-            int customers = 0;
-            foreach (BarTarget target in targets)
+            lastImpact = Time.time;
+            if (hitTarget && alcohol == 0 && water == 0 && customers == 0)
             {
-                switch (target.Kind)
-                {
-                    case BarTarget.TargetKind.Alcohol: alcohol++; break;
-                    case BarTarget.TargetKind.Water: water++; break;
-                    case BarTarget.TargetKind.Customer: customers++; break;
-                }
-
-                target.Hit(weaponIndex);
+                LastShotResult = ShotResult.Damaged;
+                return;
             }
 
-            lastImpact = Time.time;
             LastShotResult = water > 0 || customers > 0 ? ShotResult.Error : alcohol > 0 ? ShotResult.Alcohol : ShotResult.Miss;
             run.ResolveShot(alcohol, water, customers);
-        }
-
-        private static Vector3 ShotDirection(Transform aim, Vector2 offset)
-        {
-            return (aim.forward + aim.right * offset.x + aim.up * offset.y).normalized;
         }
     }
 }

@@ -23,7 +23,7 @@ namespace BarJam
         [Header("Glissade")]
         [SerializeField, Min(0.01f)] private float slideSpeed = 11f;
         [SerializeField, Min(0.1f)] private float slideHeight = 0.9f;
-        [SerializeField, Min(0f)] private float slideReach = 0.12f;
+        [SerializeField, Min(0f)] private float slideReach = 0.6f;
         [SerializeField, Min(0f)] private float maxTableHeight = 1.25f;
 
         private readonly Collider[] nearbySurfaces = new Collider[16];
@@ -44,6 +44,7 @@ namespace BarJam
         private float pitch;
         private float verticalSpeed;
         private float slideDistance;
+        private float slideRequestedUntil = float.NegativeInfinity;
         private Vector3 slideDirection;
         private bool restarting;
 
@@ -138,7 +139,10 @@ namespace BarJam
         {
             Vector2 inputDirection = move.ReadValue<Vector2>();
             Vector3 direction = Vector3.ClampMagnitude(transform.right * inputDirection.x + transform.forward * inputDirection.y, 1f);
-            if (slideDistance <= 0f && motor.isGrounded && slide.WasPressedThisFrame())
+            if (slideDistance <= 0f && slide.WasPressedThisFrame())
+                slideRequestedUntil = Time.time + 0.15f;
+
+            if (motor.isGrounded && Time.time <= slideRequestedUntil)
             {
                 Vector3 approach = direction.sqrMagnitude > 0.01f ? direction.normalized : transform.forward;
                 TryStartTableSlide(approach);
@@ -186,7 +190,7 @@ namespace BarJam
                 closestEdge = toEdge.sqrMagnitude;
                 across = toEdge.normalized;
                 rise = entry.y - feet.y + motor.skinWidth + 0.01f;
-                travel = distance + motor.radius;
+                travel = distance + motor.radius + 2f * motor.skinWidth;
             }
 
             if (travel <= 0f)
@@ -210,6 +214,7 @@ namespace BarJam
 
             slideDirection = across;
             slideDistance = travel;
+            slideRequestedUntil = float.NegativeInfinity;
             verticalSpeed = 0f;
             Vector3 eye = view.transform.localPosition;
             eye.y = standingEyeHeight - (standingHeight - motor.height);

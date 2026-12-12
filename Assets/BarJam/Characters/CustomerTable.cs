@@ -21,6 +21,14 @@ namespace BarJam.Characters
         public bool eventLock;
 
         public readonly List<GameObject> drinks = new List<GameObject>();
+        [SerializeField] private GameObject[] startingDrinks;
+
+        void Awake()
+        {
+            if (startingDrinks == null) return;
+            foreach (var drink in startingDrinks)
+                if (drink != null) AddDrink(drink);
+        }
 
         /// <summary>Everything on the table disappears (shrinks away).</summary>
         public void ClearDrinks()

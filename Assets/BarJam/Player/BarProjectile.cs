@@ -2,16 +2,16 @@ using UnityEngine;
 
 namespace BarJam
 {
-    public sealed class BarPistolProjectile : MonoBehaviour
+    public sealed class BarProjectile : MonoBehaviour
     {
-        private BarWeapons owner;
+        private BarWeapons.Shot shot;
         private LayerMask hitLayers;
         private float speed;
         private float remainingRange;
 
-        internal void Launch(BarWeapons shooter, LayerMask layers, float travelSpeed, float range)
+        internal void Launch(BarWeapons.Shot ownerShot, LayerMask layers, float travelSpeed, float range)
         {
-            owner = shooter;
+            shot = ownerShot;
             hitLayers = layers;
             speed = travelSpeed;
             remainingRange = range;
@@ -19,7 +19,7 @@ namespace BarJam
 
         private void Update()
         {
-            if (owner == null)
+            if (shot == null || !shot.IsActive)
             {
                 Destroy(gameObject);
                 return;
@@ -29,7 +29,7 @@ namespace BarJam
             Vector3 direction = transform.forward;
             if (Physics.Raycast(transform.position, direction, out RaycastHit hit, step, hitLayers, QueryTriggerInteraction.Ignore))
             {
-                owner.ResolveProjectile(hit.collider);
+                shot.Resolve(hit.collider);
                 Destroy(gameObject);
                 return;
             }
@@ -38,7 +38,7 @@ namespace BarJam
             remainingRange -= step;
             if (remainingRange <= 0f)
             {
-                owner.ResolveProjectile(null);
+                shot.Resolve(null);
                 Destroy(gameObject);
             }
         }

@@ -608,6 +608,7 @@ Transform:
   - {fileID: 7200631743786798230}
   - {fileID: 8870072065317003110}
   - {fileID: 2886617499516979543}
+  - {fileID: 5710992313113429675}
   m_Father: {fileID: 7279932803359809459}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1348516542036399079
@@ -723,24 +724,27 @@ MonoBehaviour:
     projectilePrefab: {fileID: 100005, guid: 47c847a30256454c8fc95af9a93c78b4, type: 3}
     muzzle: {fileID: 5710992313113429655}
     projectileSpeed: 34
+    projectileScale: 1
   - name: "Fusil de pr\xE9cision"
-    interval: 0.9
+    interval: 0.6
     spread: 0
     projectiles: 1
     range: 55
     repeatWhileHeld: 0
-    projectilePrefab: {fileID: 0}
-    muzzle: {fileID: 0}
-    projectileSpeed: 0
+    projectilePrefab: {fileID: 100005, guid: 47c847a30256454c8fc95af9a93c78b4, type: 3}
+    muzzle: {fileID: 5710992313113429665}
+    projectileSpeed: 84
+    projectileScale: 1.5
   - name: "Fusil \xE0 pompe"
     interval: 0.8
-    spread: 7
-    projectiles: 8
-    range: 16
+    spread: 8
+    projectiles: 7
+    range: 10
     repeatWhileHeld: 0
-    projectilePrefab: {fileID: 0}
-    muzzle: {fileID: 0}
-    projectileSpeed: 0
+    projectilePrefab: {fileID: 100005, guid: 47c847a30256454c8fc95af9a93c78b4, type: 3}
+    muzzle: {fileID: 5710992313113429675}
+    projectileSpeed: 42
+    projectileScale: 0.6
 --- !u!114 &5727905316787030790
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -762,7 +766,7 @@ MonoBehaviour:
   gravity: 22
   slideSpeed: 11
   slideHeight: 0.9
-  slideReach: 0.12
+  slideReach: 0.6
   maxTableHeight: 1.25
 --- !u!1 &1591878040878546382
 GameObject:
@@ -1102,7 +1106,70 @@ Transform:
   - {fileID: 3504573697640334657}
   - {fileID: 2720637131637101365}
   - {fileID: 7740896337947418840}
+  - {fileID: 5710992313113429665}
   m_Father: {fileID: 7279932803359809459}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &5710992313113429664
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5710992313113429665}
+  m_Layer: 2
+  m_Name: Sortie du canon
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5710992313113429665
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5710992313113429664}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.007, z: 0.555}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3301115548520167576}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &5710992313113429674
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5710992313113429675}
+  m_Layer: 2
+  m_Name: Sortie du canon
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5710992313113429675
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5710992313113429674}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.026, z: 0.515}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8884682043305625800}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3845462960390441773
 GameObject:
