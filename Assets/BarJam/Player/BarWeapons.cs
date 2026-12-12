@@ -34,7 +34,7 @@ namespace BarJam
         {
             new Weapon { name = "Pistolet", interval = 0.22f, spread = 1.65f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f, projectileScale = 1f },
             new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f },
-            new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 8f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f }
+            new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f }
         };
 
         internal sealed class Shot

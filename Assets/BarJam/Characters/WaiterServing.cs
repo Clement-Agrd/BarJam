@@ -5,7 +5,7 @@ using UnityEngine;
 namespace BarJam.Characters
 {
     /// <summary>
-    /// The waiter loads 1 to 8 random drinks on the tray (right hand), picks any table, walks there
+    /// The waiter loads 1 to 3 random drinks on the tray (right hand), picks an occupied table, walks there
     /// (going around tables and customers), takes the drinks one by one with the left hand and puts them
     /// on the table next to a customer. Then he comes back and starts again.
     /// Needs: child "left_hand" and a tray under "right_hand". Uses WindmillWalker for the feet.
@@ -13,11 +13,13 @@ namespace BarJam.Characters
     [RequireComponent(typeof(WindmillWalker))]
     public class WaiterServing : MonoBehaviour
     {
+        private const int TrayCapacity = 3;
+
         [Header("Drinks")]
         [Tooltip("Random drinks that can appear on the tray (alcohol and non-alcohol).")]
         public GameObject[] drinkPrefabs;
-        [Range(1, 8)] public int minDrinks = 1;
-        [Range(1, 8)] public int maxDrinks = 8;
+        [Range(1, TrayCapacity)] public int minDrinks = 1;
+        [Range(1, TrayCapacity)] public int maxDrinks = TrayCapacity;
         [Tooltip("Pause with an empty tray before a new load.")]
         public Vector2 reloadDelay = new Vector2(1f, 2.5f);
 
@@ -42,6 +44,8 @@ namespace BarJam.Characters
         public float minSeparation = 0.75f;
         [Tooltip("Seconds for one hand move.")]
         public float handMoveTime = 0.45f;
+        [SerializeField] private WaiterDoor serviceDoor;
+        [SerializeField, Min(0.1f)] private float returnSpeed = 5.2f;
 
         /// <summary>All active waiters, so they can avoid each other.</summary>
 
@@ -86,6 +90,8 @@ namespace BarJam.Characters
             var rh = transform.Find("right_hand");
             if (rh != null && rh.childCount > 0) _tray = rh.GetChild(0);
             if (_leftHand != null) _leftHandRestLocal = _leftHand.localPosition;
+            if (serviceDoor != null)
+                transform.SetPositionAndRotation(serviceDoor.Backstage.position, serviceDoor.RoomSide.rotation);
             _home = transform.position;
 
             if (_leftHand == null || _tray == null || drinkPrefabs == null || drinkPrefabs.Length == 0
@@ -157,11 +163,17 @@ namespace BarJam.Characters
         public Vector3 Home => _home;
 
         /// <summary>True when the tray is empty and he holds nothing: a good moment to give him another job.</summary>
-        public bool TrayEmpty { get { _onTray.RemoveAll(d => d == null); return _onTray.Count == 0 && _held == null && !_trayDown; } }
+        public bool TrayEmpty => !HasServiceDrinks() && !_trayDown;
+        public bool IsBackstage => serviceDoor != null && !serviceDoor.IsInside(transform.position);
 
         /// <summary>World position of the tray (when he put it down).</summary>
         public Vector3 TrayWorldPos => _tray != null ? _tray.position : transform.position;
         public bool TrayIsDown => _trayDown;
+        public bool IsReturning { get; private set; }
+        public bool CanCarryBarrel => isActiveAndEnabled && _walker != null && !holdServing && !noShove && !freeze && !_trayDown && !IsReturning;
+        private float TravelSpeed => IsReturning ? Mathf.Max(walkSpeed, returnSpeed) : walkSpeed;
+
+        public void AssignDoor(WaiterDoor door) => serviceDoor = door;
 
         /// <summary>He cannot shove anybody (he is busy with an event).</summary>
         [HideInInspector] public bool noShove;
@@ -170,6 +182,7 @@ namespace BarJam.Characters
         public void AbortService()
         {
             StopAllCoroutines();
+            IsReturning = false;
             foreach (var d in _onTray) if (d != null) Destroy(d);
             _onTray.Clear();
             if (_held != null) Destroy(_held);
@@ -178,7 +191,13 @@ namespace BarJam.Characters
             _walker.externalSpeed = 0f;
             freeze = false;
         }
-        public void BeginServing() { holdServing = false; StopAllCoroutines(); StartCoroutine(ServeLoop()); }
+        public void BeginServing()
+        {
+            holdServing = false;
+            StopAllCoroutines();
+            IsReturning = false;
+            StartCoroutine(ServeLoop());
+        }
 
         void LateUpdate()
         {
@@ -199,26 +218,36 @@ namespace BarJam.Characters
                 var table = ChooseTable();
                 if (table == null) continue;
 
-                yield return LoadTray(Random.Range(minDrinks, maxDrinks + 1));
+                int upperLimit = Mathf.Clamp(maxDrinks, 1, TrayCapacity);
+                int lowerLimit = Mathf.Clamp(minDrinks, 1, upperLimit);
+                yield return LoadTray(Random.Range(lowerLimit, upperLimit + 1));
+                if (HasServiceDrinks()) yield return EnterRoom(HasServiceDrinks);
 
                 // serve drinks one by one, each at a free spot next to a customer
                 while (true)
                 {
-                    _onTray.RemoveAll(d => d == null);
+                    _onTray.RemoveAll(d => !IsDrinkIntact(d));
                     if (_onTray.Count == 0) break;
-                    if (table.eventLock) { foreach (var d in _onTray) if (d != null) Destroy(d); _onTray.Clear(); break; }   // event on this table: no more drinks
+                    if (table.eventLock || !table.HasCustomers)
+                    {
+                        foreach (var item in _onTray) if (item != null) Destroy(item);
+                        _onTray.Clear();
+                        break;
+                    }
                     var drink = _onTray[0];
 
                     Vector3 spot = table.PickSpot(drinkSpacing);
                     Vector3 stand = FreeStand(table.StandPoint(spot, standDistance));
-                    yield return WalkTo(stand);
+                    yield return WalkTo(stand, HasServiceDrinks);
+                    if (!HasServiceDrinks()) break;
                     Vector3 toTable = table.Center - transform.position; toTable.y = 0f;
-                    yield return FaceDirection(toTable.sqrMagnitude > 0.01f ? toTable.normalized : Vector3.back);
+                    yield return FaceDirection(toTable.sqrMagnitude > 0.01f ? toTable.normalized : Vector3.back, HasServiceDrinks);
+                    if (table.eventLock || !table.HasCustomers) continue;
                     yield return PlaceWithLeftHand(drink, spot, table);
                 }
 
                 _lastTable = table;
-                yield return WalkTo(_home);
+                yield return ReturnToDoor();
             }
         }
 
@@ -226,7 +255,7 @@ namespace BarJam.Characters
         {
             var all = new List<CustomerTable>(FindObjectsByType<CustomerTable>(FindObjectsInactive.Exclude));
             if (all.Count == 0) return null;
-            all.RemoveAll(t => t.eventLock);                  // an event is going on there
+            all.RemoveAll(t => t.eventLock || !t.HasCustomers);
             if (all.Count == 0) return null;
             if (all.Count > 1) all.Remove(_lastTable);          // not always the same table
             return all[Random.Range(0, all.Count)];
@@ -236,6 +265,9 @@ namespace BarJam.Characters
 
         IEnumerator LoadTray(int n)
         {
+            n = Mathf.Min(n, TrayCapacity - _onTray.Count);
+            if (n <= 0) yield break;
+
             var tb = TrayBounds();
             int cols = Mathf.Min(n, 4);
             int rows = Mathf.CeilToInt(n / (float)cols);
@@ -290,32 +322,37 @@ namespace BarJam.Characters
 
         IEnumerator PlaceWithLeftHand(GameObject drink, Vector3 tableSpot, CustomerTable table)
         {
-            _onTray.Remove(drink);
-            if (drink == null) yield break;                                   // shot while the waiter was walking
+            bool CanPlaceDrink() => IsDrinkIntact(drink) && !table.eventLock;
+            if (!CanPlaceDrink()) yield break;
 
             Bounds db = ObjectBounds(drink);
             float footToPivot = drink.transform.position.y - db.min.y;       // distance from pivot to the bottom of the drink
             Vector3 pickAbove = drink.transform.position + Vector3.up * 0.25f;
 
             // 1. reach above the drink on the tray, then down to it
-            yield return MoveHand(pickAbove, handMoveTime);
-            if (drink == null) { yield return GiveUp(); yield break; }       // the player shot it
-            yield return MoveHand(drink.transform.position + Vector3.up * (footToPivot * 0.4f), handMoveTime * 0.5f);
-            if (drink == null) { yield return GiveUp(); yield break; }
+            yield return MoveHand(pickAbove, handMoveTime, CanPlaceDrink);
+            if (!CanPlaceDrink()) { yield return GiveUp(drink); yield break; }
+            yield return MoveHand(drink.transform.position + Vector3.up * (footToPivot * 0.4f), handMoveTime * 0.5f, CanPlaceDrink);
+            if (!CanPlaceDrink()) { yield return GiveUp(drink); yield break; }
 
             // 2. grab it
+            _onTray.Remove(drink);
             _held = drink;
             _heldOffset = drink.transform.position - _leftHand.position; // keeps the drink exactly where it is in the hand
-            yield return MoveHand(_leftHand.position + Vector3.up * 0.3f, handMoveTime * 0.6f);
-            if (drink == null) { yield return GiveUp(); yield break; }
+            yield return MoveHand(_leftHand.position + Vector3.up * 0.3f, handMoveTime * 0.6f, CanPlaceDrink);
+            if (!CanPlaceDrink()) { yield return GiveUp(drink); yield break; }
 
             // 3. carry it over the table spot, lower it
             Vector3 overSpot = new Vector3(tableSpot.x, tableSpot.y + footToPivot + 0.35f, tableSpot.z) - _heldOffset;
-            yield return MoveHand(overSpot, handMoveTime * 1.4f);
-            if (drink == null) { yield return GiveUp(); yield break; }
+            yield return MoveHand(overSpot, handMoveTime * 1.4f, CanPlaceDrink);
+            if (!CanPlaceDrink()) { yield return GiveUp(drink); yield break; }
             Vector3 lowered = new Vector3(tableSpot.x, tableSpot.y + footToPivot + 0.02f, tableSpot.z) - _heldOffset;
-            yield return MoveHand(lowered, handMoveTime * 0.6f);
-            if (drink == null) { yield return GiveUp(); yield break; }
+            yield return MoveHand(lowered, handMoveTime * 0.6f, CanPlaceDrink);
+            if (!CanPlaceDrink() || !table.HasCustomers)
+            {
+                yield return GiveUp(drink);
+                yield break;
+            }
 
             // 4. release it on the table
             _held = null;
@@ -324,25 +361,33 @@ namespace BarJam.Characters
             table.AddDrink(drink);
 
             // 5. hand goes back to its place at the waiter's side
-            yield return MoveHand(RestWorldPos() + Vector3.up * 0.15f, handMoveTime * 0.6f);
+            if (HasServiceDrinks()) yield return MoveHand(RestWorldPos() + Vector3.up * 0.15f, handMoveTime * 0.6f, HasServiceDrinks);
             _leftHand.localPosition = _leftHandRestLocal;
         }
 
         // the drink was destroyed (shot) before it reached the table: the hand just goes back
-        IEnumerator GiveUp()
+        IEnumerator GiveUp(GameObject drink)
         {
+            _onTray.Remove(drink);
             _held = null;
-            yield return MoveHand(RestWorldPos() + Vector3.up * 0.15f, handMoveTime * 0.6f);
+            if (IsDrinkIntact(drink)) Destroy(drink);
+            if (HasServiceDrinks()) yield return MoveHand(RestWorldPos() + Vector3.up * 0.15f, handMoveTime * 0.6f, HasServiceDrinks);
             _leftHand.localPosition = _leftHandRestLocal;
         }
 
+        private bool HasServiceDrinks() => IsDrinkIntact(_held) || _onTray.Exists(IsDrinkIntact);
+
+        private static bool IsDrinkIntact(GameObject drink) => drink != null && drink.activeInHierarchy &&
+            (!drink.TryGetComponent<FX.BottleShatter>(out var shatter) || !shatter.IsBroken);
+
         Vector3 RestWorldPos() => transform.TransformPoint(_leftHandRestLocal);
 
-        IEnumerator MoveHand(Vector3 target, float time)
+        IEnumerator MoveHand(Vector3 target, float time, System.Func<bool> canContinue = null)
         {
             Vector3 from = _leftHand.position;
             for (float t = 0f; t < time; t += Time.deltaTime)
             {
+                if (canContinue != null && !canContinue()) yield break;
                 _leftHand.position = Vector3.Lerp(from, target, Mathf.SmoothStep(0f, 1f, t / time));
                 yield return null;
             }
@@ -351,13 +396,70 @@ namespace BarJam.Characters
 
         // ------------------------------------------------------------------ walking
 
-        public IEnumerator WalkTo(Vector3 target)
+        public IEnumerator WalkTo(Vector3 target, System.Func<bool> canContinue = null)
         {
             target.y = transform.position.y;
             var path = PlanPath(transform.position, target);
             for (int i = 1; i < path.Count; i++)
-                yield return WalkStraight(path[i]);
+            {
+                if (canContinue != null && !canContinue()) break;
+                yield return WalkStraight(path[i], canContinue);
+            }
             _walker.externalSpeed = 0f;
+        }
+
+        public IEnumerator EnterRoom(System.Func<bool> canContinue = null)
+        {
+            if (!IsBackstage) yield break;
+            yield return WalkDoorSegment(serviceDoor.Bend.position, canContinue);
+            yield return WalkDoorSegment(serviceDoor.RoomSide.position, canContinue);
+        }
+
+        public IEnumerator ReturnToDoor()
+        {
+            IsReturning = true;
+            if (freeze)
+            {
+                if (TryGetComponent(out CharacterPush push)) push.CancelWaiterShove();
+                freeze = false;
+                RestoreTray();
+            }
+
+            if (serviceDoor == null)
+                yield return WalkTo(_home);
+            else if ((transform.position - _home).sqrMagnitude > 0.01f)
+            {
+                if (serviceDoor.IsInside(transform.position))
+                {
+                    yield return WalkTo(serviceDoor.RoomSide.position);
+                    yield return WalkDoorSegment(serviceDoor.RoomSide.position);
+                }
+                yield return WalkDoorSegment(serviceDoor.Bend.position);
+                yield return WalkDoorSegment(serviceDoor.Backstage.position);
+            }
+            IsReturning = false;
+        }
+
+        private IEnumerator WalkDoorSegment(Vector3 target, System.Func<bool> canContinue = null)
+        {
+            target.y = transform.position.y;
+            while ((target - transform.position).sqrMagnitude > 0.0025f && (canContinue == null || canContinue()))
+            {
+                RotateToward(target - transform.position);
+                _walker.externalSpeed = TravelSpeed;
+                transform.position = Vector3.MoveTowards(transform.position, target, TravelSpeed * Time.deltaTime);
+                yield return null;
+            }
+            _walker.externalSpeed = 0f;
+        }
+
+        private void RestoreTray()
+        {
+            if (_tray == null || !_trayDown) return;
+            _tray.SetParent(_trayParent, false);
+            _tray.SetLocalPositionAndRotation(_trayPos, _trayRot);
+            _tray.localScale = _trayScale;
+            _trayDown = false;
         }
 
         /// <summary>Steers 'self' away from every other character (waiters, vikings) so nobody walks through anybody.</summary>
@@ -392,13 +494,14 @@ namespace BarJam.Characters
             return steer == Vector3.zero ? desired : (desired + steer).normalized;
         }
 
-        IEnumerator WalkStraight(Vector3 target)
+        IEnumerator WalkStraight(Vector3 target, System.Func<bool> canContinue)
         {
             target.y = transform.position.y;
             float blocked = 0f;
-            while (true)
+            float deadline = Time.time + Mathf.Max(3f, Vector3.Distance(transform.position, target) / Mathf.Max(TravelSpeed, 0.1f) * 2f + 2f);
+            while (Time.time < deadline && (canContinue == null || canContinue()))
             {
-                while (freeze) { _walker.externalSpeed = 0f; yield return null; }
+                if (freeze) { _walker.externalSpeed = 0f; yield return null; continue; }
                 Vector3 to = target - transform.position; to.y = 0f;
                 float dist = to.magnitude;
                 if (dist < 0.05f) break;
@@ -408,7 +511,7 @@ namespace BarJam.Characters
                 Vector3 dir = Steer(transform, desired, out bool close);
                 blocked = close ? blocked + Time.deltaTime : 0f;
 
-                float speed = Mathf.Min(walkSpeed, dist * 6f + 0.6f);       // slow down when arriving
+                float speed = Mathf.Min(TravelSpeed, dist * 6f + 0.6f);     // slow down when arriving
                 if (close) speed *= 0.5f;
                 _walker.externalSpeed = speed;
                 float step = Mathf.Min(speed * Time.deltaTime, dist);
@@ -417,7 +520,7 @@ namespace BarJam.Characters
                 if (_leftHand != null && _held == null) _leftHand.localPosition = _leftHandRestLocal;
                 yield return null;
             }
-            if (blocked <= 3.5f) transform.position = new Vector3(target.x, transform.position.y, target.z);
+            if ((target - transform.position).sqrMagnitude < 0.0025f) transform.position = target;
         }
 
         // moves the stand point sideways if another waiter is already standing there
@@ -438,11 +541,12 @@ namespace BarJam.Characters
             return stand;
         }
 
-        public IEnumerator FaceDirection(Vector3 dir)
+        public IEnumerator FaceDirection(Vector3 dir, System.Func<bool> canContinue = null)
         {
             _walker.externalSpeed = 0f;
             for (int i = 0; i < 90 && Quaternion.Angle(transform.rotation, FaceRotation(dir)) > 1f; i++)
             {
+                if (canContinue != null && !canContinue()) yield break;
                 RotateToward(dir);
                 yield return null;
             }

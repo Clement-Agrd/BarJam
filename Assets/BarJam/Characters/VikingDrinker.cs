@@ -95,6 +95,13 @@ namespace BarJam.Characters
 
         public void ResetFacing() => FaceDirection(lookDirection);
 
+        internal void ResetEventDrinkPose()
+        {
+            _held = null;
+            _tilt = 0f;
+            if (_hand != null) _hand.SetLocalPositionAndRotation(_handRestLocal, _handRestRot);
+        }
+
         IEnumerator Loop()
         {
             while (true)
@@ -111,8 +118,7 @@ namespace BarJam.Characters
                 if (drink == null) continue;
 
                 yield return new WaitForSeconds(Random.Range(reactionDelay.x, reactionDelay.y));
-                if (drink == null) continue;
-                table.RemoveDrink(drink);
+                if (paused || drink == null || !table.TryTakeDrink(drink)) continue;
                 yield return DrinkRoutine(drink, 1f, drinkTime, true);
             }
         }
@@ -120,6 +126,7 @@ namespace BarJam.Characters
         /// <summary>Takes 'drink' with the hand, lifts it to the mouth, tilts it, drinks it. moveScale below 1 = faster.</summary>
         public IEnumerator DrinkRoutine(GameObject drink, float moveScale, float drinkSecs, bool destroyAfter)
         {
+            if (drink == null) yield break;
             float mt = handMoveTime * moveScale;
 
             // 1. reach the drink

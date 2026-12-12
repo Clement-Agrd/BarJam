@@ -27,6 +27,7 @@ namespace BarJam.Characters
 
                 Transform entrance = doors[waiterCount % doors.Length];
                 var waiter = Instantiate(reinforcement, entrance.position, entrance.rotation, transform);
+                waiter.AssignDoor(entrance.GetComponentInParent<WaiterDoor>());
                 waiter.name = $"Serveur {++waiterCount:00}";
                 waiter.gameObject.SetActive(true);
             }

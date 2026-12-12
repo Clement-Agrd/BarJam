@@ -58,6 +58,7 @@ namespace BarJam.Characters
         public Vector3 Center => TopBounds.center;
         public float TopY => TopBounds.max.y;
         public float Radius => Mathf.Min(TopBounds.size.x, TopBounds.size.z) * 0.5f;
+        public bool HasCustomers => seats.Exists(customer => customer != null && customer.isActiveAndEnabled);
 
         public void AddDrink(GameObject d)
         {
@@ -75,7 +76,7 @@ namespace BarJam.Characters
             }
         }
 
-        public void RemoveDrink(GameObject d) { drinks.Remove(d); }
+        internal bool TryTakeDrink(GameObject drink) => drinks.Remove(drink);
 
         /// <summary>A free point of the table top, within reach of one of the vikings.</summary>
         public Vector3 PickSpot(float spacing)

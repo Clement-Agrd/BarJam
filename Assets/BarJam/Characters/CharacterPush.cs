@@ -55,16 +55,28 @@ namespace BarJam.Characters
         {
             if (other == null || !CanShove(other)) return;
             var waiter = GetComponent<WaiterServing>();
-            if (waiter != null && waiter.noShove) return;
+            if (waiter != null && (waiter.noShove || waiter.IsReturning)) return;
             if (waiter != null && waiter.enabled)
             {
-                if (!_busy) StartCoroutine(WaiterShove(waiter, other));      // a waiter puts his tray down first
+                if (!_busy) _waiterShove = StartCoroutine(WaiterShove(waiter, other));
                 return;
             }
             DoShove(other);
         }
 
         bool _busy;
+        Coroutine _waiterShove;
+
+        internal void CancelWaiterShove()
+        {
+            if (_waiterShove != null) StopCoroutine(_waiterShove);
+            _waiterShove = null;
+            _busy = false;
+            _shoveT = -1f;
+            _shoveTarget = null;
+            if (_lh != null) _lh.localPosition = _lhRest;
+            if (_rh != null) _rh.localPosition = _rhRest;
+        }
 
         /// <summary>A viking only shoves the player and other vikings, never a waiter.</summary>
         bool CanShove(CharacterPush other)
@@ -95,6 +107,7 @@ namespace BarJam.Characters
             waiter.freeze = false;
             _cool = cooldown;
             _busy = false;
+            _waiterShove = null;
         }
 
         void DoShove(CharacterPush other)

@@ -737,7 +737,7 @@ MonoBehaviour:
     projectileScale: 1.5
   - name: "Fusil \xE0 pompe"
     interval: 0.8
-    spread: 8
+    spread: 5
     projectiles: 7
     range: 10
     repeatWhileHeld: 0

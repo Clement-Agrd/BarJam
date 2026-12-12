@@ -39,7 +39,6 @@ namespace BarJam.Characters
             public Transform leftHand, rightHand; public Vector3 leftRest, rightRest;
         }
 
-        readonly List<Person> _vikings = new List<Person>();
         readonly List<Vector3> _shotPos = new List<Vector3>();
         readonly List<Quaternion> _shotRot = new List<Quaternion>();
         readonly List<Vector3> _shotScale = new List<Vector3>();
@@ -73,24 +72,29 @@ namespace BarJam.Characters
         public IEnumerator RunEvent()
         {
             if (bringer == null || board == null || contestTable == null) { Debug.LogWarning("ShotContest: missing references.", this); yield break; }
+            var serviceTable = contestTable.GetComponentInParent<CustomerTable>();
+            if (serviceTable != null && serviceTable.eventLock) yield break;
+
+            Vector3 center = TableTop;
+            var drinkers = FindObjectsByType<VikingDrinker>(FindObjectsInactive.Exclude)
+                .Where(v => v.isActiveAndEnabled && !v.paused && v.GetComponent<PushLoop>() == null && v.GetComponent<PushVictim>() == null)
+                .OrderBy(v => (v.transform.position - center).sqrMagnitude).ToArray();
+            var duelists = drinkers.Where(v => serviceTable == null || v.table == serviceTable).Take(2)
+                .OrderBy(v => v.transform.position.x).ToArray();
+            if (duelists.Length < 2) yield break;
+
+            int spectatorCount = Mathf.Clamp(Mathf.RoundToInt(drinkers.Length * crowdShare) - 2, 0, 3);
+            var crowd = drinkers.Where(v => v != duelists[0] && v != duelists[1]).Take(spectatorCount).Select(CreatePerson).ToArray();
+            var a = CreatePerson(duelists[0]);
+            var b = CreatePerson(duelists[1]);
+            var participants = new[] { a, b }.Concat(crowd).ToArray();
+            foreach (var participant in participants) participant.drinker.paused = true;
+
             if (!_init)
             {
                 _init = true;
                 foreach (var s in shots) { _shotPos.Add(s.localPosition); _shotRot.Add(s.localRotation); _shotScale.Add(s.localScale); }
-                foreach (var r in FindObjectsByType<VikingRage>(FindObjectsInactive.Exclude).Where(x => x.GetComponent<PushLoop>() == null && x.GetComponent<PushVictim>() == null))
-                {
-                    var p = new Person
-                    {
-                        t = r.transform, walker = r.GetComponent<WindmillWalker>(), drinker = r.GetComponent<VikingDrinker>(),
-                        leftHand = r.transform.Find("left_hand"), rightHand = r.transform.Find("right_hand"),
-                    };
-                    p.homePos = p.t.position; p.homeRot = p.t.rotation; p.homeExt = p.walker != null ? p.walker.externalSpeed : 0f;
-                    if (p.leftHand) p.leftRest = p.leftHand.localPosition;
-                    if (p.rightHand) p.rightRest = p.rightHand.localPosition;
-                    _vikings.Add(p);
-                }
             }
-            var serviceTable = contestTable.GetComponentInParent<CustomerTable>();
             if (serviceTable != null)
             {
                 serviceTable.eventLock = true;
@@ -104,8 +108,23 @@ namespace BarJam.Characters
                 yield return BringBoard();
                 bringer.noShove = false;
             }
-            yield return RunContest();
+            yield return RunContest(a, b, crowd, participants);
             if (serviceTable != null) serviceTable.eventLock = false;
+        }
+
+        static Person CreatePerson(VikingDrinker drinker)
+        {
+            var person = new Person
+            {
+                t = drinker.transform, walker = drinker.GetComponent<WindmillWalker>(), drinker = drinker,
+                leftHand = drinker.transform.Find("left_hand"), rightHand = drinker.transform.Find("right_hand"),
+            };
+            person.homePos = person.t.position;
+            person.homeRot = person.t.rotation;
+            person.homeExt = person.walker.externalSpeed;
+            if (person.leftHand) person.leftRest = person.leftHand.localPosition;
+            if (person.rightHand) person.rightRest = person.rightHand.localPosition;
+            return person;
         }
 
         void LateUpdate()
@@ -150,6 +169,7 @@ namespace BarJam.Characters
             Vector3 stand = new Vector3(top.x, 0f, top.z + contestTable.bounds.extents.z + 0.5f);
             float oldSpeed = bringer.walkSpeed;
             bringer.walkSpeed = runSpeed;
+            yield return bringer.EnterRoom();
             yield return bringer.WalkTo(stand);
             bringer.walkSpeed = oldSpeed;
             yield return bringer.FaceDirection(top - w.position);
@@ -176,8 +196,7 @@ namespace BarJam.Characters
 
             // 4. back to work: he takes his tray again
             bringer.walkSpeed = runSpeed;
-            Vector3 trayAt = tray != null ? tray.position : bringer.Home;
-            yield return bringer.WalkTo(new Vector3(trayAt.x, 0f, trayAt.z) + w.right * 0.0f + Vector3.forward * 0.6f);
+            yield return bringer.ReturnToDoor();
             bringer.walkSpeed = oldSpeed;
             if (tray != null)
             {
@@ -201,22 +220,12 @@ namespace BarJam.Characters
 
         // ------------------------------------------------------------------ the contest
 
-        IEnumerator RunContest()
+        IEnumerator RunContest(Person a, Person b, Person[] crowd, Person[] participants)
         {
             RefillShots();
             Vector3 top = TableTop;
             var c = new Vector3(top.x, 0f, top.z);
 
-            // Two duelists at the table, with a small group of spectators further back.
-            var drinkers = _vikings.Where(v => v.drinker != null).OrderBy(v => (v.homePos - c).sqrMagnitude).ToList();
-            if (drinkers.Count < 2) yield break;
-            var a = drinkers[0]; var b = drinkers[1];
-            var others = drinkers.Where(v => v != a && v != b).ToList();
-            int spectatorCount = Mathf.Clamp(Mathf.RoundToInt(drinkers.Count * crowdShare) - 2, 0, Mathf.Min(3, others.Count));
-            var crowd = others.Take(spectatorCount).ToArray();
-            var participants = new[] { a, b }.Concat(crowd).ToArray();
-
-            foreach (var participant in participants) participant.drinker.paused = true;
             float wait = 0f;
             while (wait < 8f && participants.Any(v => !v.drinker.IsIdleWhilePaused)) { wait += Time.deltaTime; yield return null; }
 
