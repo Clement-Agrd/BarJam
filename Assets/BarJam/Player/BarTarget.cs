@@ -11,6 +11,7 @@ namespace BarJam
         [Tooltip("Hits needed to break this target, per weapon (0 = Pistolet, 1 = Fusil de précision, 2 = Fusil à pompe). " +
                  "Empty = breaks at the first hit. Hits from different weapons add up.")]
         [SerializeField] private int[] hitsToBreak = new int[0];
+        private float nextScream;
 
         public TargetKind Kind => kind;
 
@@ -25,13 +26,18 @@ namespace BarJam
 
         public void Hit(int weaponIndex) => ApplyHit(weaponIndex);
 
-        internal bool ApplyHit(int weaponIndex)
+        internal bool ApplyHit(int weaponIndex, float strength = 1f)
         {
             if (kind == TargetKind.Customer)
             {
                 // customers do not disappear, but they can react (a viking getting red...)
                 foreach (var reaction in GetComponents<IShotReaction>())
                     reaction.OnShot();
+                if (SoundManager.Instance != null && Time.time >= nextScream)
+                {
+                    nextScream = Time.time + 0.55f;
+                    SoundManager.Instance.PlaySFX($"Scream{Random.Range(1, 6)}", transform.position, volume: 0.62f);
+                }
                 return true;
             }
 
@@ -42,7 +48,7 @@ namespace BarJam
             // tough targets (barrels) need several hits, depending on the weapon
             if (weaponIndex >= 0 && hitsToBreak != null && weaponIndex < hitsToBreak.Length && hitsToBreak[weaponIndex] > 1)
             {
-                Damage += 1f / hitsToBreak[weaponIndex];
+                Damage += strength / hitsToBreak[weaponIndex];
                 if (Damage < 0.999f)
                 {
                     damaged?.Invoke(Damage);

@@ -9,8 +9,11 @@ namespace BarJam.Characters
         [SerializeField] private Transform backstage;
         [SerializeField] private Transform leftHinge;
         [SerializeField] private Transform rightHinge;
-        [SerializeField, Range(60f, 115f)] private float swingAngle = 95f;
-        [SerializeField, Min(1f)] private float swingSpeed = 360f;
+        [SerializeField, Range(35f, 75f)] private float swingAngle = 58f;
+        [SerializeField, Min(1f)] private float swingSpeed = 420f;
+
+        private const float PushDistance = 0.9f;
+        private const float ClearanceDistance = 0.43f;
 
         private Quaternion leftClosed;
         private Quaternion rightClosed;
@@ -29,18 +32,23 @@ namespace BarJam.Characters
             if (rightHinge != null) rightClosed = rightHinge.localRotation;
         }
 
-        internal bool PreparePassage(Transform waiter, bool towardRoom)
+        internal bool PreparePassage(Transform waiter, bool towardRoom, float step)
         {
             if (leftHinge == null || rightHinge == null) return true;
 
-            float requested = towardRoom ? swingAngle : -swingAngle;
+            float direction = towardRoom ? 1f : -1f;
+            float distance = -direction * Vector3.Dot(waiter.position - transform.position, transform.forward);
+            if (Mathf.Abs(distance) >= PushDistance) return true;
+
+            bool needsClearance = distance >= 0f && distance - step <= ClearanceDistance;
             if (passageOwner != null && passageOwner != waiter && Time.time < holdUntil)
-                return false;
+                return !needsClearance;
 
             passageOwner = waiter;
-            requestedAngle = requested;
-            holdUntil = Time.time + 0.6f;
-            return Mathf.Abs(angle - requestedAngle) <= 8f;
+            float opening = needsClearance ? 1f : Mathf.InverseLerp(PushDistance, ClearanceDistance, Mathf.Abs(distance));
+            requestedAngle = direction * swingAngle * Mathf.SmoothStep(0f, 1f, opening);
+            holdUntil = Time.time + 0.12f;
+            return !needsClearance || angle * direction >= swingAngle - 6f;
         }
 
         private void Update()

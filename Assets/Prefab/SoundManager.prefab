@@ -91,3 +91,10 @@ MonoBehaviour:
       _entity: {fileID: 11400000, guid: 357bce3623346e74d8eca258e7f106b7, type: 2}
       ID: 0
       <DebugObject>k__BackingField: {fileID: 1082981732132405367}
+  - soundName: Shotgun
+    sound:
+      _entity: {fileID: 11400000, guid: 1f6a82a586d64b14daf643456d8faa2a, type: 2}
+      ID: 0
+      <DebugObject>k__BackingField: {fileID: 1082981732132405367}
+  gameplayMusic: {fileID: 0}
+  gameplayMusicVolume: 0.24

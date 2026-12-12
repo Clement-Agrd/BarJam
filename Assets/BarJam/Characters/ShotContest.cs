@@ -7,15 +7,14 @@ using UnityEngine;
 namespace BarJam.Characters
 {
     /// <summary>
-    /// Shot-drinking contest. The waiter who spawns holding the shot board puts his tray down, runs to the contest table
-    /// and puts the board on it. Two vikings drink the shots as fast as they can, and up to three vikings gather
-    /// around the table to watch. Afterwards the board disappears and everybody goes back to what he was doing.
+    /// Two vikings and up to three spectators gather while a waiter brings a fresh board.
+    /// Afterwards the board disappears and everyone returns to what they were doing.
     /// </summary>
     public class ShotContest : MonoBehaviour
     {
         [Header("Scene")]
         public WaiterServing bringer;
-        [Tooltip("Root of the board (its children are the shot glasses).")]
+        [Tooltip("Template for each board and its shot glasses.")]
         public Transform board;
         [Tooltip("The table the board is put on.")]
         public Renderer contestTable;
@@ -26,8 +25,8 @@ namespace BarJam.Characters
         public float crowdRadius = 3.2f;
         public float duelistDistance = 1.15f;
         public float runSpeed = 5f;
-        public float vikingSpeed = 2.6f;
-        [Tooltip("Seconds before retrying if the contest cannot start (0 = one attempt).")]
+        public float vikingSpeed = 4f;
+        [Tooltip("Seconds between attempts when this contest schedules itself (0 = one attempt).")]
         public float repeatDelay = 35f;
         [Tooltip("Hand speed of the duelists (lower = faster).")]
         public Vector2 duelistSpeed = new Vector2(0.28f, 0.42f);
@@ -44,6 +43,10 @@ namespace BarJam.Characters
         Transform _wLeft, _wRight;
         Vector3 _wLeftRest, _wRightRest;
         int _moving, _countA, _countB;
+        int[] _shotIndices;
+        Transform _activeBoard;
+        Transform[] _activeShots;
+        WaiterServing _carrier;
 
         Vector3 TableTop
         {
@@ -52,32 +55,38 @@ namespace BarJam.Characters
 
         [Tooltip("If off, an EventDirector decides when the contest starts (it calls RunEvent).")]
         public bool autoRun = true;
-        public bool HasStarted { get; private set; }
+        public bool IsRunning { get; private set; }
+        internal int StartedCount { get; private set; }
 
         void Awake()
         {
-            foreach (var shot in shots)
-                if (shot != null && shot.TryGetComponent(out BottleShatter shatter))
-                    shatter.respawnDelay = 0f;
+            if (board == null) return;
+
+            var hierarchy = board.GetComponentsInChildren<Transform>(true);
+            _shotIndices = (shots ?? System.Array.Empty<Transform>()).Where(s => s != null)
+                .Select(s => System.Array.IndexOf(hierarchy, s)).Where(i => i >= 0).ToArray();
+            board.gameObject.SetActive(false);
         }
 
         IEnumerator Start()
         {
             yield return null; yield return null;           // let the others initialise
+            if (bringer != null && bringer.holdServing) bringer.BeginServing();
             if (!autoRun) yield break;
-            while (!HasStarted)
+            if (repeatDelay > 0f) yield return new WaitForSeconds(Random.Range(repeatDelay * .65f, repeatDelay * 1.35f));
+            while (true)
             {
                 yield return RunEvent();
-                if (HasStarted || repeatDelay <= 0f) yield break;
-                yield return new WaitForSeconds(repeatDelay);
+                if (repeatDelay <= 0f) yield break;
+                yield return new WaitForSeconds(Random.Range(repeatDelay * .65f, repeatDelay * 1.35f));
             }
         }
 
-        /// <summary>Brings the board and runs the single contest for this game.</summary>
+        /// <summary>Brings a new board and runs one contest.</summary>
         public IEnumerator RunEvent()
         {
-            if (HasStarted) yield break;
-            if (bringer == null || board == null || contestTable == null) { Debug.LogWarning("ShotContest: missing references.", this); yield break; }
+            if (IsRunning) yield break;
+            if (board == null || contestTable == null || _shotIndices == null || _shotIndices.Length == 0) { Debug.LogWarning("ShotContest: missing references.", this); yield break; }
             var serviceTable = contestTable.GetComponentInParent<CustomerTable>();
             if (serviceTable != null && serviceTable.eventLock) yield break;
 
@@ -88,7 +97,15 @@ namespace BarJam.Characters
             var duelists = drinkers.Where(v => serviceTable == null || v.table == serviceTable).Take(2)
                 .OrderBy(v => v.transform.position.x).ToArray();
             if (duelists.Length < 2) yield break;
-            HasStarted = true;
+            var carrier = bringer != null && bringer.CanCarryBarrel && bringer.IsBackstage
+                ? bringer : WaiterServing.FindAvailableCarrier();
+            if (carrier == null) yield break;
+
+            IsRunning = true;
+            StartedCount++;
+            _carrier = carrier;
+            carrier.noShove = true;
+            carrier.AbortService();
 
             int spectatorCount = Mathf.Clamp(Mathf.RoundToInt(drinkers.Length * crowdShare) - 2, 0, 3);
             var crowd = drinkers.Where(v => v != duelists[0] && v != duelists[1]).Take(spectatorCount).Select(CreatePerson).ToArray();
@@ -103,11 +120,14 @@ namespace BarJam.Characters
                 serviceTable.ClearDrinks();
             }
 
-            bringer.noShove = true;
+            Gather(a, b, crowd);
             yield return BringBoard();
-            bringer.noShove = false;
+            StartCoroutine(RestoreService(carrier));
+            while (_moving > 0) yield return null;
             yield return RunContest(a, b, crowd, participants);
             if (serviceTable != null) serviceTable.eventLock = false;
+            _carrier = null;
+            IsRunning = false;
         }
 
         static Person CreatePerson(VikingDrinker drinker)
@@ -127,110 +147,83 @@ namespace BarJam.Characters
 
         void LateUpdate()
         {
-            if (!_carrying || bringer == null) return;
-            var w = bringer.transform;
-            board.position = w.TransformPoint(new Vector3(0f, 2.0f, -1.5f));
-            board.rotation = w.rotation;
-            if (_wLeft) _wLeft.position = board.position + board.right * -0.3f + Vector3.up * -0.01f;
-            if (_wRight) _wRight.position = board.position + board.right * 0.3f + Vector3.up * -0.01f;
+            if (!_carrying || _carrier == null || _activeBoard == null) return;
+            var w = _carrier.transform;
+            _activeBoard.SetPositionAndRotation(BoardCarryPosition(w), w.rotation);
+            if (_wLeft) _wLeft.position = _activeBoard.position - _activeBoard.right * 0.3f - Vector3.up * 0.01f;
+            if (_wRight) _wRight.position = _activeBoard.position + _activeBoard.right * 0.3f - Vector3.up * 0.01f;
         }
+
+        static Vector3 BoardCarryPosition(Transform waiter) => waiter.TransformPoint(new Vector3(0f, 2f, -1.5f));
 
         // ------------------------------------------------------------------ the waiter brings the board
 
         IEnumerator BringBoard()
         {
-            var w = bringer.transform;
+            var w = _carrier.transform;
             _wLeft = w.Find("left_hand"); _wRight = w.Find("right_hand");
             _wLeftRest = _wLeft.localPosition; _wRightRest = _wRight.localPosition;
 
-            // 1. he puts his tray down on the floor next to him
-            Transform tray = _wRight.childCount > 0 ? _wRight.GetChild(0) : null;
-            Transform trayParent = _wRight; Vector3 trayPos = default; Quaternion trayRot = default; Vector3 trayScale = default;
-            if (tray != null)
-            {
-                trayPos = tray.localPosition; trayRot = tray.localRotation; trayScale = tray.localScale;
-                Vector3 target = w.position - w.right * 0.9f;
-                yield return MoveTransform(_wRight, w.position + Vector3.up * 0.25f + (-w.right) * 0.5f, 0.35f);
-                var rs = tray.GetComponentsInChildren<Renderer>();
-                var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
-                tray.SetParent(null, true);
-                tray.position += new Vector3(target.x - b.center.x, 0.02f - b.min.y, target.z - b.center.z);
-                yield return MoveTransform(_wRight, _wRight.parent.TransformPoint(_wRightRest), 0.3f);
-                _wRight.localPosition = _wRightRest;
-            }
+            yield return _carrier.ReturnToDoor();
+            yield return _carrier.PutTrayDown();
 
-            // 2. the board goes in his hands, he runs to the contest table
-            board.position = w.TransformPoint(new Vector3(0f, 2.0f, -1.5f));
+            _activeBoard = Instantiate(board, BoardCarryPosition(w), w.rotation);
+            _activeBoard.name = board.name + " · Concours";
+            var hierarchy = _activeBoard.GetComponentsInChildren<Transform>(true);
+            _activeShots = _shotIndices.Select(i => hierarchy[i]).ToArray();
+            foreach (var shot in _activeShots)
+                if (shot.TryGetComponent(out BottleShatter shatter))
+                    shatter.respawnDelay = 0f;
+            _activeBoard.gameObject.SetActive(true);
             _carrying = true;
 
             Vector3 top = TableTop;
             Vector3 stand = new Vector3(top.x, 0f, top.z + contestTable.bounds.extents.z + 0.5f);
-            float oldSpeed = bringer.walkSpeed;
-            bringer.walkSpeed = runSpeed;
-            yield return bringer.EnterRoom();
-            yield return bringer.WalkTo(stand);
-            bringer.walkSpeed = oldSpeed;
-            yield return bringer.FaceDirection(top - w.position);
+            float oldSpeed = _carrier.walkSpeed;
+            _carrier.walkSpeed = runSpeed;
+            yield return _carrier.EnterRoom();
+            yield return _carrier.WalkTo(stand);
+            _carrier.walkSpeed = oldSpeed;
+            yield return _carrier.FaceDirection(top - w.position);
 
-            // 3. he puts it down
             _carrying = false;
-            Vector3 from = board.position; Quaternion fromRot = board.rotation;
+            Vector3 from = _activeBoard.position; Quaternion fromRot = _activeBoard.rotation;
             Vector3 over = new Vector3(top.x, top.y + 0.35f, top.z);
             for (float t = 0f; t < 0.6f; t += Time.deltaTime)
             {
                 float k = Mathf.SmoothStep(0f, 1f, t / 0.6f);
-                board.position = Vector3.Lerp(from, over, k); board.rotation = Quaternion.Slerp(fromRot, Quaternion.identity, k);
-                if (_wLeft) _wLeft.position = board.position + Vector3.left * 0.3f;
-                if (_wRight) _wRight.position = board.position + Vector3.right * 0.3f;
+                _activeBoard.position = Vector3.Lerp(from, over, k); _activeBoard.rotation = Quaternion.Slerp(fromRot, Quaternion.identity, k);
+                if (_wLeft) _wLeft.position = _activeBoard.position + Vector3.left * 0.3f;
+                if (_wRight) _wRight.position = _activeBoard.position + Vector3.right * 0.3f;
                 yield return null;
             }
             for (float t = 0f; t < 0.3f; t += Time.deltaTime)
             {
-                board.position = Vector3.Lerp(over, top, t / 0.3f);
+                _activeBoard.position = Vector3.Lerp(over, top, t / 0.3f);
                 yield return null;
             }
-            board.position = top; board.rotation = Quaternion.identity;
+            _activeBoard.SetPositionAndRotation(top, Quaternion.identity);
             _wLeft.localPosition = _wLeftRest; _wRight.localPosition = _wRightRest;
-
-            // 4. back to work: he takes his tray again
-            bringer.walkSpeed = runSpeed;
-            yield return bringer.ReturnToDoor();
-            bringer.walkSpeed = oldSpeed;
-            if (tray != null)
-            {
-                tray.SetParent(trayParent, false);
-                tray.localPosition = trayPos; tray.localRotation = trayRot; tray.localScale = trayScale;
-            }
-            yield return bringer.WalkTo(bringer.Home);
-            bringer.BeginServing();
         }
 
-        IEnumerator MoveTransform(Transform t, Vector3 target, float time)
+        static IEnumerator RestoreService(WaiterServing carrier)
         {
-            Vector3 from = t.position;
-            for (float e = 0f; e < time; e += Time.deltaTime)
-            {
-                t.position = Vector3.Lerp(from, target, Mathf.SmoothStep(0f, 1f, e / time));
-                yield return null;
-            }
-            t.position = target;
+            yield return carrier.ReturnToDoor();
+            yield return carrier.PickTrayUp();
+            carrier.noShove = false;
+            carrier.BeginServing();
         }
 
         // ------------------------------------------------------------------ the contest
 
-        IEnumerator RunContest(Person a, Person b, Person[] crowd, Person[] participants)
+        void Gather(Person a, Person b, Person[] crowd)
         {
             Vector3 top = TableTop;
             var c = new Vector3(top.x, 0f, top.z);
-
-            float wait = 0f;
-            while (wait < 8f && participants.Any(v => !v.drinker.IsIdleWhilePaused)) { wait += Time.deltaTime; yield return null; }
-
-            // everybody goes to his place
             Vector3 west = c + Vector3.left * duelistDistance, east = c + Vector3.right * duelistDistance;
             _moving = 0;
-            StartCoroutine(Go(a, west, Vector3.right, vikingSpeed * 1.4f));
-            StartCoroutine(Go(b, east, Vector3.left, vikingSpeed * 1.4f));
+            StartCoroutine(Go(a, west, Vector3.right, vikingSpeed * 1.25f));
+            StartCoroutine(Go(b, east, Vector3.left, vikingSpeed * 1.25f));
             for (int i = 0; i < crowd.Length; i++)
             {
                 float t = (i + 0.5f) / crowd.Length * 280f;
@@ -238,10 +231,13 @@ namespace BarJam.Characters
                 Vector3 pos = c + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * (crowdRadius + Random.Range(-0.1f, 0.3f));
                 StartCoroutine(Go(crowd[i], pos, c - pos, vikingSpeed));
             }
-            while (_moving > 0) yield return null;
+        }
 
+        IEnumerator RunContest(Person a, Person b, Person[] crowd, Person[] participants)
+        {
+            Vector3 top = TableTop;
             // the shots are shared: the western half is for 'a', the eastern half for 'b'
-            var live = shots.Where(s => s != null && s.gameObject.activeSelf &&
+            var live = _activeShots.Where(s => s != null && s.gameObject.activeSelf &&
                 (!s.TryGetComponent(out BottleShatter shatter) || !shatter.IsBroken)).ToList();
             var mineA = live.Where(s => s.position.x <= top.x).OrderBy(s => (s.position - a.t.position).sqrMagnitude).ToList();
             var mineB = live.Where(s => s.position.x > top.x).OrderBy(s => (s.position - b.t.position).sqrMagnitude).ToList();
@@ -252,19 +248,20 @@ namespace BarJam.Characters
             foreach (var p in crowd) StartCoroutine(Cheer(p));
 
             // ready... go!
-            yield return new WaitForSeconds(1.0f);
+            yield return new WaitForSeconds(0.35f);
             float finishA = -1f, finishB = -1f, t0 = Time.time; _countA = 0; _countB = 0;
             StartCoroutine(Duel(a, mineA, v => { finishA = Time.time - t0; }, n => _countA = n));
             StartCoroutine(Duel(b, mineB, v => { finishB = Time.time - t0; }, n => _countB = n));
             while (finishA < 0f || finishB < 0f) yield return null;
-            board.gameObject.SetActive(false);
+            Destroy(_activeBoard.gameObject);
+            _activeBoard = null;
+            _activeShots = null;
 
             // the winner raises his arms
             var winner = _countA != _countB ? (_countA > _countB ? a : b) : (finishA <= finishB ? a : b);
             yield return Victory(winner);
-            yield return new WaitForSeconds(1.2f);
             _cheering = false;
-            yield return new WaitForSeconds(0.3f);
+            yield return null;
 
             // everybody goes back
             _moving = 0;
@@ -299,7 +296,7 @@ namespace BarJam.Characters
                 p.leftHand.position = Vector3.Lerp(l0, lt, k); p.rightHand.position = Vector3.Lerp(r0, rt, k);
                 yield return null;
             }
-            for (float t = 0f; t < 1.6f; t += Time.deltaTime)
+            for (float t = 0f; t < 0.9f; t += Time.deltaTime)
             {
                 float bob = Mathf.Abs(Mathf.Sin(t * 9f)) * 0.12f;
                 p.leftHand.position = lt + Vector3.up * bob; p.rightHand.position = rt + Vector3.up * bob;
@@ -326,9 +323,14 @@ namespace BarJam.Characters
         IEnumerator Go(Person p, Vector3 pos, Vector3 look, float speed, bool returning = false)
         {
             _moving++;
+            if (!returning)
+            {
+                float deadline = Time.time + 8f;
+                while (!p.drinker.IsIdleWhilePaused && Time.time < deadline) yield return null;
+            }
             pos.y = p.t.position.y;
-            var path = bringer.PlanPath(p.t.position, pos);
-            float giveUp = Time.time + 20f;
+            var path = _carrier.PlanPath(p.t.position, pos);
+            float giveUp = Time.time + Mathf.Max(3f, Vector3.Distance(p.t.position, pos) / speed * 2f + 2f);
             for (int i = 1; i < path.Count; i++)
             {
                 Vector3 target = path[i];
@@ -337,7 +339,7 @@ namespace BarJam.Characters
                     Vector3 to = target - p.t.position; to.y = 0f;
                     float d = to.magnitude;
                     if (d < 0.06f || Time.time > giveUp) break;
-                    Vector3 dirTo = bringer.Steer(p.t, to / d, out bool tooClose);
+                    Vector3 dirTo = _carrier.Steer(p.t, to / d, out bool tooClose);
                     float sp = Mathf.Min(speed, d * 6f + 0.6f) * (tooClose ? 0.5f : 1f);
                     p.walker.externalSpeed = sp;
                     p.t.position += dirTo * Mathf.Min(sp * Time.deltaTime, d);

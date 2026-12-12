@@ -14283,7 +14283,7 @@ MonoBehaviour:
   crowdRadius: 1.9
   duelistDistance: 1.15
   runSpeed: 5
-  vikingSpeed: 2.6
+  vikingSpeed: 4
   repeatDelay: 35
   duelistSpeed: {x: 0.28, y: 0.42}
   shotDrinkTime: 0.25
@@ -16484,7 +16484,7 @@ MonoBehaviour:
   carrySpeed: 1.9
   vikingCount: 5
   gatherRadius: 1.4
-  vikingSpeed: 2.6
+  vikingSpeed: 4
   refillPause: {x: 0.1, y: 0.35}
   drinkSeconds: 0.5
   drinkSpeed: 0.45
@@ -31275,15 +31275,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BarJam.Characters.EventDirector
   shotContest: {fileID: 1054261600}
   barrelEvent: {fileID: 1181972857}
-  barrelShare: 0.75
   pause: {x: 5, y: 10}
-  shotContestFirst: 1
   waterBarrelShare: 0.2
   run: {fileID: 0}
   additionalBarrels: []
   firstBarrelDelay: 30
   barrelUnlockInterval: 120
-  contestInterval: 85
+  firstContestDelay: {x: 20, y: 55}
+  betweenContests: {x: 50, y: 95}
 --- !u!4 &2074449454
 Transform:
   m_ObjectHideFlags: 0

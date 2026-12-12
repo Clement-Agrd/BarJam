@@ -172,6 +172,18 @@ namespace BarJam.Characters
         public bool TrayIsDown => _trayDown;
         public bool IsReturning { get; private set; }
         public bool CanCarryBarrel => isActiveAndEnabled && _walker != null && !holdServing && !noShove && !freeze && !IsReturning && TrayEmpty;
+        internal static WaiterServing FindAvailableCarrier()
+        {
+            WaiterServing roomWaiter = null;
+            foreach (var waiter in FindObjectsByType<WaiterServing>(FindObjectsInactive.Exclude))
+            {
+                if (!waiter.CanCarryBarrel) continue;
+                if (waiter.IsBackstage) return waiter;
+                if (roomWaiter == null) roomWaiter = waiter;
+            }
+            return roomWaiter;
+        }
+
         private float TravelSpeed => (IsReturning ? Mathf.Max(walkSpeed, returnSpeed) : walkSpeed) *
             (_arrival != null ? _arrival.SpeedMultiplier : 1f);
 
@@ -246,7 +258,7 @@ namespace BarJam.Characters
                     if (!CanFinishDelivery()) continue;
                     var drink = _onTray[0];
                     Vector3 spot = table.PickSpot(drinkSpacing);
-                    if (TryFindServiceStand(table, spot, out Vector3 stand))
+                    if (TryFindServiceStand(table, spot, standDistance, out Vector3 stand))
                     {
                         yield return WalkTo(stand, CanFinishDelivery);
                         if (CanFinishDelivery() && At(stand, 0.25f))
@@ -432,9 +444,6 @@ namespace BarJam.Characters
 
             while (!At(target, 0.05f) && Time.time < deadline && (canContinue == null || canContinue()))
             {
-                if (IsReturning && serviceDoor != null && At(serviceDoor.RoomSide.position, 1.65f))
-                    serviceDoor.PreparePassage(transform, false);
-
                 if (freeze || Time.time < retryAt)
                 {
                     _walker.externalSpeed = 0f;
@@ -486,6 +495,42 @@ namespace BarJam.Characters
             _walker.externalSpeed = 0f;
         }
 
+        internal IEnumerator WalkToTable(CustomerTable table, float clearance, System.Func<bool> canContinue,
+            System.Action onArrival)
+        {
+            var attempted = new HashSet<Vector3>();
+            var retryDelay = new WaitForSeconds(0.25f);
+            for (int attempt = 0; attempt < 4 && canContinue(); attempt++)
+            {
+                if (!TryFindServiceStand(table, table.Center, clearance, out Vector3 stand, attempted))
+                {
+                    if (attempted.Count > 0) attempted.Clear();
+                    yield return retryDelay;
+                    continue;
+                }
+
+                Vector3 lastProgress = transform.position;
+                float stallDeadline = Time.time + 1.2f;
+                bool CanKeepWalking()
+                {
+                    if (Vector3.Distance(lastProgress, transform.position) >= 0.12f)
+                    {
+                        lastProgress = transform.position;
+                        stallDeadline = Time.time + 1.2f;
+                    }
+                    return canContinue() && !IsStandOccupied(stand) && Time.time <= stallDeadline;
+                }
+
+                yield return WalkTo(stand, CanKeepWalking);
+                if (canContinue() && At(stand, 0.25f) && !IsStandOccupied(stand))
+                {
+                    onArrival();
+                    yield break;
+                }
+                attempted.Add(stand);
+            }
+        }
+
         public IEnumerator EnterRoom(System.Func<bool> canContinue = null)
         {
             if (!IsBackstage) yield break;
@@ -523,15 +568,20 @@ namespace BarJam.Characters
             target.y = transform.position.y;
             while ((target - transform.position).sqrMagnitude > 0.0025f && (canContinue == null || canContinue()))
             {
-                if (towardRoom.HasValue && !serviceDoor.PreparePassage(transform, towardRoom.Value))
+                float step = TravelSpeed * Time.deltaTime;
+                if (towardRoom.HasValue)
                 {
-                    _walker.externalSpeed = 0f;
-                    yield return null;
-                    continue;
+                    step = Mathf.Min(step, 0.35f);
+                    if (!serviceDoor.PreparePassage(transform, towardRoom.Value, step))
+                    {
+                        _walker.externalSpeed = 0f;
+                        yield return null;
+                        continue;
+                    }
                 }
                 RotateToward(target - transform.position);
                 _walker.externalSpeed = TravelSpeed;
-                transform.position = Vector3.MoveTowards(transform.position, target, TravelSpeed * Time.deltaTime);
+                transform.position = Vector3.MoveTowards(transform.position, target, step);
                 yield return null;
             }
             _walker.externalSpeed = 0f;
@@ -603,25 +653,33 @@ namespace BarJam.Characters
             return offset.sqrMagnitude <= distance * distance;
         }
 
-        private bool TryFindServiceStand(CustomerTable table, Vector3 spot, out Vector3 stand)
+        private bool IsStandOccupied(Vector3 point)
+        {
+            foreach (var other in OthersT)
+                if (other != null && other != transform && Inside(point, new Rect2(other.position, minSeparation, minSeparation)))
+                    return true;
+            return false;
+        }
+
+        private bool TryFindServiceStand(CustomerTable table, Vector3 spot, float clearance, out Vector3 stand,
+            HashSet<Vector3> attempted = null)
         {
             var obstacles = CollectStaticObstacles();
-            foreach (var other in OthersT)
-                if (other != null && other != transform)
-                    obstacles.Add(new Rect2(other.position, minSeparation, minSeparation));
+            bool CanUse(Vector3 point) => (attempted == null || !attempted.Contains(point)) &&
+                IsClear(point, obstacles) && !IsStandOccupied(point);
 
-            stand = table.StandPoint(spot, standDistance);
-            if (IsClear(stand, obstacles)) return true;
+            stand = table.StandPoint(spot, clearance);
+            if (CanUse(stand)) return true;
 
             Vector3 center = table.Center;
             center.y = 0f;
-            float radius = table.Radius + standDistance;
+            float radius = table.Radius + clearance;
             float best = float.PositiveInfinity;
             for (int i = 0; i < 12; i++)
             {
                 float angle = i * (Mathf.PI / 6f);
                 Vector3 point = center + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * radius;
-                if (!IsClear(point, obstacles)) continue;
+                if (!CanUse(point)) continue;
                 float cost = Vector3.Distance(point, transform.position) + Vector3.Distance(point, spot);
                 if (cost >= best) continue;
                 best = cost;

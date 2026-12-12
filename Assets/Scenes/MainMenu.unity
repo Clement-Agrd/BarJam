@@ -235,6 +235,10 @@ MonoBehaviour:
   roomSide: {fileID: 1650948511}
   bend: {fileID: 182180415}
   backstage: {fileID: 744835980}
+  leftHinge: {fileID: 0}
+  rightHinge: {fileID: 0}
+  swingAngle: 58
+  swingSpeed: 420
 --- !u!1 &12708679
 GameObject:
   m_ObjectHideFlags: 0
@@ -521,6 +525,10 @@ MonoBehaviour:
   roomSide: {fileID: 1739569826}
   bend: {fileID: 837133559}
   backstage: {fileID: 1173114326}
+  leftHinge: {fileID: 0}
+  rightHinge: {fileID: 0}
+  swingAngle: 58
+  swingSpeed: 420
 --- !u!1 &21184384
 GameObject:
   m_ObjectHideFlags: 0
@@ -6319,6 +6327,10 @@ MonoBehaviour:
   roomSide: {fileID: 297891340}
   bend: {fileID: 355627956}
   backstage: {fileID: 135891366}
+  leftHinge: {fileID: 0}
+  rightHinge: {fileID: 0}
+  swingAngle: 58
+  swingSpeed: 420
 --- !u!4 &179355963
 Transform:
   m_ObjectHideFlags: 0
@@ -15492,6 +15504,10 @@ MonoBehaviour:
   roomSide: {fileID: 1257421279}
   bend: {fileID: 186796738}
   backstage: {fileID: 1918029035}
+  leftHinge: {fileID: 0}
+  rightHinge: {fileID: 0}
+  swingAngle: 58
+  swingSpeed: 420
 --- !u!1 &550490365
 GameObject:
   m_ObjectHideFlags: 0
@@ -20231,6 +20247,10 @@ MonoBehaviour:
   roomSide: {fileID: 785155856}
   bend: {fileID: 1168457083}
   backstage: {fileID: 1446377530}
+  leftHinge: {fileID: 0}
+  rightHinge: {fileID: 0}
+  swingAngle: 58
+  swingSpeed: 420
 --- !u!1 &744835979
 GameObject:
   m_ObjectHideFlags: 0
@@ -23114,6 +23134,10 @@ MonoBehaviour:
   roomSide: {fileID: 1556393949}
   bend: {fileID: 78527909}
   backstage: {fileID: 1512286084}
+  leftHinge: {fileID: 0}
+  rightHinge: {fileID: 0}
+  swingAngle: 58
+  swingSpeed: 420
 --- !u!1 &855691487
 GameObject:
   m_ObjectHideFlags: 0
@@ -24170,6 +24194,8 @@ MonoBehaviour:
   - {fileID: 1257421279}
   arrivalInterval: 40
   maximumWaiters: 7
+  speedRampDuration: 180
+  maximumSpeedMultiplier: 1.65
 --- !u!1 &901460881
 GameObject:
   m_ObjectHideFlags: 0
@@ -26445,6 +26471,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b71e3ca93d4df742978a660bc88cba2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenu
+  playClick: {fileID: 8300000, guid: b7409cba21907ee41b0ed9fb9513a7ef, type: 3}
 --- !u!4 &990005930
 Transform:
   m_ObjectHideFlags: 0
@@ -48748,6 +48775,10 @@ MonoBehaviour:
   roomSide: {fileID: 1292272097}
   bend: {fileID: 463179410}
   backstage: {fileID: 1440874287}
+  leftHinge: {fileID: 0}
+  rightHinge: {fileID: 0}
+  swingAngle: 58
+  swingSpeed: 420
 --- !u!4 &1865988502
 Transform:
   m_ObjectHideFlags: 0

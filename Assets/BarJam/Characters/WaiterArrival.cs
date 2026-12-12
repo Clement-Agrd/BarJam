@@ -11,7 +11,7 @@ namespace BarJam.Characters
         [SerializeField] private Transform[] doors;
         [SerializeField, Min(0.1f)] private float arrivalInterval = 20f;
         [SerializeField, Min(1)] private int maximumWaiters = 7;
-        [SerializeField, Min(1f)] private float speedRampDuration = 180f;
+        [SerializeField, Min(1f)] private float speedRampDuration = 90f;
         [SerializeField, Min(1f)] private float maximumSpeedMultiplier = 1.65f;
 
         private float fullStaffSince = float.PositiveInfinity;

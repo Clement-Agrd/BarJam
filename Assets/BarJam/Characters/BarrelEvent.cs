@@ -30,7 +30,7 @@ namespace BarJam.Characters
         [Header("Vikings")]
         [Range(1, 4)] public int vikingCount = 4;
         public float gatherRadius = 1.4f;
-        public float vikingSpeed = 2.6f;
+        public float vikingSpeed = 4f;
         [Tooltip("Pause before a viking serves himself again (seconds).")]
         public Vector2 refillPause = new Vector2(0.1f, 0.35f);
         public float drinkSeconds = 0.5f;
@@ -64,12 +64,12 @@ namespace BarJam.Characters
             var cupPrefab = kind == Kind.Water ? waterCupPrefab : beerCupPrefab;
             if (prefab == null || cupPrefab == null) yield break;
 
-            var carrier = FindCarrier();
+            var carrier = WaiterServing.FindAvailableCarrier();
             var retryDelay = new WaitForSeconds(0.25f);
             for (int attempt = 0; attempt < 24 && carrier == null; attempt++)
             {
                 yield return retryDelay;
-                carrier = FindCarrier();
+                carrier = WaiterServing.FindAvailableCarrier();
             }
             if (carrier == null) yield break;
 
@@ -121,11 +121,12 @@ namespace BarJam.Characters
             float oldSpeed = carrier.walkSpeed;
             carrier.walkSpeed = carrySpeed;
             yield return carrier.EnterRoom(canDeliver);
-            if (BarrelAvailable) yield return carrier.WalkTo(table.StandPoint(table.Center, 0.75f), canDeliver);
+            bool reachedTable = false;
+            if (BarrelAvailable) yield return carrier.WalkToTable(table, 0.75f, canDeliver, () => reachedTable = true);
             carrier.walkSpeed = oldSpeed;
 
             // 5. he puts the barrel on the table
-            if (BarrelAvailable)
+            if (reachedTable && BarrelAvailable)
             {
                 yield return carrier.FaceDirection(table.Center - w0.position, canDeliver);
                 if (BarrelAvailable)
@@ -134,13 +135,17 @@ namespace BarJam.Characters
                     yield return PutOnTable(table);
                 }
             }
-            _mode = 0;
-            _wL.localPosition = wLRest; _wR.localPosition = wRRest;          // hands back to their place
-            StartCoroutine(CarrierBack(carrier));
+            bool returnUndelivered = !reachedTable && BarrelAvailable;
+            if (!returnUndelivered)
+            {
+                _mode = 0;
+                _wL.localPosition = wLRest; _wR.localPosition = wRRest;
+                StartCoroutine(CarrierBack(carrier));
+            }
 
             // 6. the vikings serve themselves until the barrel is broken
-            while (_moving > 0 && BarrelAvailable) yield return null;
-            if (BarrelAvailable)
+            while (reachedTable && _moving > 0 && BarrelAvailable) yield return null;
+            if (reachedTable && BarrelAvailable)
             {
                 Vector3 top = new Vector3(table.Center.x, table.TopY, table.Center.z);
                 foreach (var v in vikings) v.drink = StartCoroutine(DrinkLoop(v, top, cupPrefab));
@@ -160,13 +165,18 @@ namespace BarJam.Characters
             // 7. everybody goes back
             _moving = 0;
             foreach (var v in vikings) StartCoroutine(Return(v));
-            if (BarrelAvailable) yield return RetrieveBarrel(table, canDeliver);
+            if (reachedTable && BarrelAvailable) yield return RetrieveBarrel(table, canDeliver);
             table.eventLock = false;
+            if (returnUndelivered)
+            {
+                yield return carrier.ReturnToDoor();
+                _mode = 0;
+                _wL.localPosition = wLRest; _wR.localPosition = wRRest;
+                if (BarrelAvailable) Destroy(_barrel.gameObject);
+                yield return ResumeService(carrier);
+            }
             while (_moving > 0) yield return null;
         }
-
-        static WaiterServing FindCarrier() => FindObjectsByType<WaiterServing>(FindObjectsInactive.Exclude)
-            .Where(w => w.CanCarryBarrel).OrderByDescending(w => w.IsBackstage).ThenByDescending(w => w.TrayEmpty).FirstOrDefault();
 
         Vector3 ShoulderPosition(Transform waiter) => waiter.position - waiter.right * shoulderOffset.x
             + Vector3.up * shoulderOffset.y + waiter.forward * shoulderOffset.z;
@@ -241,6 +251,11 @@ namespace BarJam.Characters
         IEnumerator CarrierBack(WaiterServing carrier)
         {
             yield return carrier.ReturnToDoor();
+            yield return ResumeService(carrier);
+        }
+
+        static IEnumerator ResumeService(WaiterServing carrier)
+        {
             yield return carrier.PickTrayUp();
             carrier.noShove = false;
             carrier.BeginServing();
@@ -248,24 +263,27 @@ namespace BarJam.Characters
 
         IEnumerator RetrieveBarrel(CustomerTable table, System.Func<bool> canContinue)
         {
-            var carrier = FindCarrier();
             var retryDelay = new WaitForSeconds(0.25f);
-            while (BarrelAvailable && carrier == null)
+            while (BarrelAvailable)
             {
-                yield return retryDelay;
-                carrier = FindCarrier();
+                var carrier = WaiterServing.FindAvailableCarrier();
+                if (carrier != null) yield return CollectBarrel(carrier, table, canContinue);
+                if (BarrelAvailable) yield return retryDelay;
             }
-            if (!BarrelAvailable) yield break;
+        }
 
+        IEnumerator CollectBarrel(WaiterServing carrier, CustomerTable table, System.Func<bool> canContinue)
+        {
             carrier.noShove = true;
             carrier.AbortService();
             yield return carrier.ReturnToDoor();
             if (BarrelAvailable) yield return carrier.PutTrayDown();
             if (BarrelAvailable) yield return carrier.EnterRoom(canContinue);
-            if (BarrelAvailable) yield return carrier.WalkTo(table.StandPoint(table.Center, 0.75f), canContinue);
-            if (BarrelAvailable) yield return carrier.FaceDirection(table.Center - carrier.transform.position, canContinue);
+            bool reachedTable = false;
+            if (BarrelAvailable) yield return carrier.WalkToTable(table, 0.75f, canContinue, () => reachedTable = true);
+            if (reachedTable && BarrelAvailable) yield return carrier.FaceDirection(table.Center - carrier.transform.position, canContinue);
             Vector3 leftRest = default, rightRest = default;
-            bool pickedUp = BarrelAvailable;
+            bool pickedUp = reachedTable && BarrelAvailable;
             if (pickedUp)
             {
                 var waiter = carrier.transform;
@@ -292,10 +310,8 @@ namespace BarJam.Characters
                 _wL.localPosition = leftRest;
                 _wR.localPosition = rightRest;
             }
-            if (BarrelAvailable) Destroy(_barrel.gameObject);
-            yield return carrier.PickTrayUp();
-            carrier.noShove = false;
-            carrier.BeginServing();
+            if (pickedUp && BarrelAvailable) Destroy(_barrel.gameObject);
+            yield return ResumeService(carrier);
         }
 
         IEnumerator Wobble(Vector3 baseScale)

@@ -1,11 +1,29 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class MainMenu : MonoBehaviour
 {
+    [SerializeField] private AudioClip playClick;
+    private bool loading;
+
     public void Play()
     {
-        SceneManager.LoadScene("BarJam_Salle");
+        if (loading) return;
+        loading = true;
+        StartCoroutine(LoadGame());
+    }
+
+    private IEnumerator LoadGame()
+    {
+        if (playClick != null)
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.PlayOneShot(playClick, 0.65f);
+            yield return new WaitForSecondsRealtime(Mathf.Min(playClick.length, 0.25f));
+        }
+        yield return SceneManager.LoadSceneAsync("BarJam_Salle");
     }
 
     public void Quit()

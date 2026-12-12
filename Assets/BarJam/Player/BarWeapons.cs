@@ -44,12 +44,21 @@ namespace BarJam
             new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f, damageProfile = DamageProfile.Shotgun }
         };
 
+        [Header("Dégâts du fusil à pompe")]
+        [Tooltip("Demi-angle du cône de dégâts en degrés. La dispersion visuelle se règle dans Weapons.")]
+        [SerializeField, Range(0.5f, 60f)] private float shotgunDamageHalfAngle = 5f;
+        [SerializeField, Min(0.1f)] private float shotgunDamageRange = 10f;
+        [Tooltip("Distance maximale entre la caméra et la surface touchée pour casser un tonneau intact en un tir.")]
+        [SerializeField, Min(0f)] private float shotgunPointBlankDistance = 1.15f;
+        [Tooltip("Multiplicateur des dégâts sur les tonneaux au bout du cône.")]
+        [SerializeField, Range(0.1f, 1f)] private float shotgunFarDamageScale = 0.5f;
+
         internal sealed class Shot
         {
             private readonly BarWeapons owner;
             private readonly int weaponIndex;
             private readonly int projectileCount;
-            private readonly HashSet<BarTarget> targets = new();
+            private readonly Dictionary<BarTarget, float> targets = new();
             private int remainingProjectiles;
             private int pelletHits;
 
@@ -71,22 +80,39 @@ namespace BarJam
                 if (hit != null && hit.GetComponentInParent<BarTarget>() is BarTarget target && target.isActiveAndEnabled)
                 {
                     pelletHits++;
-                    targets.Add(target);
+                    targets.TryAdd(target, 0f);
                 }
 
                 if (--remainingProjectiles != 0)
                     return;
 
                 bool fullVolley = projectileCount > 1 && pelletHits == projectileCount && targets.Count == 1;
+                Finish(fullVolley);
+            }
+
+            public void ResolveCone(Vector3 origin, Vector3 direction)
+            {
+                if (!IsActive) return;
+
+                owner.FindConeTargets(origin, direction, targets);
+                Finish(useConeDamage: true);
+            }
+
+            private void Finish(bool fullVolley = false, bool useConeDamage = false)
+            {
                 int alcohol = 0;
                 int water = 0;
                 int customers = 0;
-                foreach (BarTarget struckTarget in targets)
+                foreach (var hit in targets)
                 {
+                    BarTarget struckTarget = hit.Key;
                     if (struckTarget == null || !struckTarget.isActiveAndEnabled)
                         continue;
 
-                    if (!struckTarget.ApplyHit(fullVolley ? -1 : weaponIndex))
+                    bool hitResolved = useConeDamage
+                        ? owner.ApplyConeHit(struckTarget, weaponIndex, hit.Value)
+                        : struckTarget.ApplyHit(fullVolley ? -1 : weaponIndex);
+                    if (!hitResolved)
                         continue;
 
                     switch (struckTarget.Kind)
@@ -98,7 +124,7 @@ namespace BarJam
                     }
                 }
 
-                owner.ResolveShot(alcohol, water, customers, pelletHits > 0);
+                owner.ResolveShot(alcohol, water, customers, targets.Count > 0);
             }
         }
 
@@ -178,7 +204,10 @@ namespace BarJam
                 AimFromMuzzle(weapon, aim, ref origin, ref direction);
 
             int damageIndex = weapon.damageProfile == DamageProfile.FromSlot ? weaponIndex : (int)weapon.damageProfile - 1;
+            bool useConeDamage = damageIndex == (int)DamageProfile.Shotgun - 1;
             var shot = new Shot(this, damageIndex, projectileCount);
+            if (useConeDamage) shot.ResolveCone(aim.position, aim.forward);
+
             Quaternion cone = Quaternion.LookRotation(direction, aim.up);
             float firstAngle = projectileCount > 1 ? UnityEngine.Random.Range(0f, 2f * Mathf.PI) : 0f;
             for (int i = 0; i < projectileCount; i++)
@@ -191,12 +220,77 @@ namespace BarJam
                 }
 
                 if (weapon.projectilePrefab != null)
-                    LaunchProjectile(weapon, shot, origin, pelletDirection);
-                else
+                    LaunchProjectile(weapon, shot, origin, pelletDirection, useConeDamage);
+                else if (!useConeDamage)
                     shot.Resolve(Physics.Raycast(origin, pelletDirection, out RaycastHit hit, weapon.range, hitLayers,
                         QueryTriggerInteraction.Ignore) ? hit.collider : null);
             }
             EjectCasing(weapon, aim);
+            if (SoundManager.Instance != null)
+                SoundManager.Instance.PlaySFX(projectileCount > 1 ? "Shotgun" : "Gun",
+                    pitch: weapon.aimFieldOfView > 0f ? 0.78f : 1f, volume: 0.55f);
+        }
+
+        private void FindConeTargets(Vector3 origin, Vector3 direction, Dictionary<BarTarget, float> targets)
+        {
+            Physics.SyncTransforms();
+            float coneCosine = Mathf.Cos(shotgunDamageHalfAngle * Mathf.Deg2Rad);
+            Vector3 absoluteDirection = new(Mathf.Abs(direction.x), Mathf.Abs(direction.y), Mathf.Abs(direction.z));
+            foreach (var collider in Physics.OverlapSphere(origin, shotgunDamageRange, hitLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (collider.GetComponentInParent<BarTarget>() is not BarTarget target || !target.isActiveAndEnabled)
+                    continue;
+
+                Bounds bounds = collider.bounds;
+                float depth = Vector3.Dot(bounds.center - origin, direction);
+                float depthRadius = Vector3.Dot(bounds.extents, absoluteDirection);
+                bool exactClosestPoint = collider is BoxCollider or SphereCollider or CapsuleCollider or MeshCollider { convex: true };
+                // Sample points toward the axis as well as the centre so the cone can clip the edge of a target.
+                Vector3 closest = ClosestPoint(origin);
+                float nearest = float.PositiveInfinity;
+                if (exactClosestPoint && (closest - origin).sqrMagnitude <= 0.000001f && depth > 0f)
+                    nearest = 0f;
+                else
+                {
+                    TestPoint(closest);
+                    TestPoint(ClosestPoint(AxisPoint(depth - depthRadius)));
+                    TestPoint(ClosestPoint(AxisPoint(depth)));
+                    TestPoint(ClosestPoint(AxisPoint(depth + depthRadius)));
+                    TestPoint(bounds.center);
+                }
+
+                if (nearest < float.PositiveInfinity &&
+                    (!targets.TryGetValue(target, out float previous) || nearest < previous))
+                    targets[target] = nearest;
+
+                Vector3 AxisPoint(float along) => origin + direction * Mathf.Clamp(along, 0f, shotgunDamageRange);
+
+                Vector3 ClosestPoint(Vector3 point) =>
+                    exactClosestPoint ? collider.ClosestPoint(point) : bounds.ClosestPoint(point);
+
+                void TestPoint(Vector3 point)
+                {
+                    Vector3 offset = point - origin;
+                    if (offset.sqrMagnitude < 0.000001f) return;
+
+                    Vector3 ray = offset.normalized;
+                    if (Vector3.Dot(ray, direction) < coneCosine ||
+                        !Physics.Raycast(origin, ray, out RaycastHit hit, shotgunDamageRange, hitLayers, QueryTriggerInteraction.Ignore) ||
+                        hit.collider.GetComponentInParent<BarTarget>() != target)
+                        return;
+
+                    nearest = Mathf.Min(nearest, hit.distance);
+                }
+            }
+        }
+
+        private bool ApplyConeHit(BarTarget target, int damageIndex, float distance)
+        {
+            if (distance <= shotgunPointBlankDistance) return target.ApplyHit(-1);
+
+            float progress = Mathf.InverseLerp(shotgunPointBlankDistance, shotgunDamageRange, distance);
+            float strength = Mathf.Lerp(1.6f, shotgunFarDamageScale, progress);
+            return target.ApplyHit(damageIndex, strength);
         }
 
         private void EjectCasing(Weapon weapon, Transform aim)
@@ -243,13 +337,13 @@ namespace BarJam
             direction = (destination - muzzle).normalized;
         }
 
-        private void LaunchProjectile(Weapon weapon, Shot shot, Vector3 origin, Vector3 direction)
+        private void LaunchProjectile(Weapon weapon, Shot shot, Vector3 origin, Vector3 direction, bool visualOnly)
         {
             BarProjectile projectile = Instantiate(weapon.projectilePrefab, origin, Quaternion.LookRotation(direction));
             if (projectile.gameObject.scene != gameObject.scene)
                 SceneManager.MoveGameObjectToScene(projectile.gameObject, gameObject.scene);
             projectile.transform.localScale *= weapon.projectileScale > 0f ? weapon.projectileScale : 1f;
-            projectile.Launch(shot, hitLayers, Mathf.Max(1f, weapon.projectileSpeed), weapon.range);
+            projectile.Launch(shot, hitLayers, Mathf.Max(1f, weapon.projectileSpeed), weapon.range, visualOnly);
         }
 
         private void ResolveShot(int alcohol, int water, int customers, bool hitTarget)

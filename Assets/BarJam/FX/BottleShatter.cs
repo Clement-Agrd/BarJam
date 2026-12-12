@@ -62,6 +62,8 @@ namespace BarJam.FX
             _broken = true;
             shattered?.Invoke();
             GlassShatterFX.Spawn(fxPrefab, point, normal, liquidColor, scale);
+            if (SoundManager.Instance != null)
+                SoundManager.Instance.PlaySFX("Glass", point, volume: 0.5f);
             SetVisible(false);
             if (destroyAfterShatter) { Destroy(gameObject); return; }
             if (respawnDelay > 0f) StartCoroutine(Respawn());
