@@ -91,7 +91,11 @@ namespace BarJam
             {
                 LaunchProjectile(weapon, aim, ShotDirection(aim, UnityEngine.Random.insideUnitCircle * spread));
                 return;
+                
+                
             }
+
+            
 
             targets.Clear();
             for (int i = 0; i < weapon.projectiles; i++)
@@ -123,6 +127,9 @@ namespace BarJam
             if (projectile.gameObject.scene != gameObject.scene)
                 SceneManager.MoveGameObjectToScene(projectile.gameObject, gameObject.scene);
             projectile.Launch(this, hitLayers, Mathf.Max(1f, weapon.projectileSpeed), weapon.range);
+           
+            SoundManager.Instance.PlaySFX("Gun", transform);
+            
         }
 
         internal void ResolveProjectile(Collider hit)

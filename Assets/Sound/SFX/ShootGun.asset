@@ -19,8 +19,8 @@ MonoBehaviour:
   - AudioClip: {fileID: 8300000, guid: 14c890da620f10c46baaf7bbc0980517, type: 3}
     Volume: 1
     Delay: 0
-    StartPosition: 0
-    EndPosition: 2.872
+    StartPosition: 0.099
+    EndPosition: 3.346
     FadeIn: 0
     FadeOut: 0
     Weight: 0
