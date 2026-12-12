@@ -5,7 +5,7 @@ public class MainMenu : MonoBehaviour
 {
     public void Play()
     {
-        SceneManager.LoadScene("Max");
+        SceneManager.LoadScene("BarJam_Salle");
     }
 
     public void Quit()

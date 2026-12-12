@@ -40,6 +40,7 @@ namespace BarJam
         private InputAction aim;
         private InputAction previous;
         private InputAction next;
+        private InputAction cycleWeapon;
         private float standingHeight;
         private float standingEyeHeight;
         private float pitch;
@@ -67,6 +68,7 @@ namespace BarJam
             aim = playerMap.FindAction("Aim", true);
             previous = playerMap.FindAction("Previous", true);
             next = playerMap.FindAction("Next", true);
+            cycleWeapon = playerMap.FindAction("CycleWeapon", true);
         }
 
         private void OnEnable()
@@ -120,9 +122,12 @@ namespace BarJam
             }
 
             float deltaTime = Time.deltaTime;
-            if (previous.WasPressedThisFrame())
+            float wheel = cycleWeapon.ReadValue<float>();
+            if (wheel != 0f)
+                weapons.SelectRelative(wheel > 0f ? 1 : -1);
+            else if (previous.WasPressedThisFrame())
                 weapons.SelectRelative(-1);
-            if (next.WasPressedThisFrame())
+            else if (next.WasPressedThisFrame())
                 weapons.SelectRelative(1);
 
             weapons.UpdateAim(aim.IsPressed(), deltaTime);

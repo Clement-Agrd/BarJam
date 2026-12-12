@@ -72,6 +72,7 @@ namespace BarJam.Characters
         }
 
         WindmillWalker _walker;
+        WaiterArrival _arrival;
         Transform _leftHand, _tray;
         Vector3 _leftHandRestLocal;
         Vector3 _home;
@@ -171,9 +172,11 @@ namespace BarJam.Characters
         public bool TrayIsDown => _trayDown;
         public bool IsReturning { get; private set; }
         public bool CanCarryBarrel => isActiveAndEnabled && _walker != null && !holdServing && !noShove && !freeze && !IsReturning && TrayEmpty;
-        private float TravelSpeed => IsReturning ? Mathf.Max(walkSpeed, returnSpeed) : walkSpeed;
+        private float TravelSpeed => (IsReturning ? Mathf.Max(walkSpeed, returnSpeed) : walkSpeed) *
+            (_arrival != null ? _arrival.SpeedMultiplier : 1f);
 
         public void AssignDoor(WaiterDoor door) => serviceDoor = door;
+        internal void AssignArrival(WaiterArrival arrival) => _arrival = arrival;
 
         /// <summary>He cannot shove anybody (he is busy with an event).</summary>
         [HideInInspector] public bool noShove;
@@ -429,6 +432,9 @@ namespace BarJam.Characters
 
             while (!At(target, 0.05f) && Time.time < deadline && (canContinue == null || canContinue()))
             {
+                if (IsReturning && serviceDoor != null && At(serviceDoor.RoomSide.position, 1.65f))
+                    serviceDoor.PreparePassage(transform, false);
+
                 if (freeze || Time.time < retryAt)
                 {
                     _walker.externalSpeed = 0f;
@@ -484,7 +490,7 @@ namespace BarJam.Characters
         {
             if (!IsBackstage) yield break;
             yield return WalkDoorSegment(serviceDoor.Bend.position, canContinue);
-            yield return WalkDoorSegment(serviceDoor.RoomSide.position, canContinue);
+            yield return WalkDoorSegment(serviceDoor.RoomSide.position, canContinue, towardRoom: true);
         }
 
         public IEnumerator ReturnToDoor()
@@ -506,17 +512,23 @@ namespace BarJam.Characters
                     yield return WalkTo(serviceDoor.RoomSide.position);
                     yield return WalkDoorSegment(serviceDoor.RoomSide.position);
                 }
-                yield return WalkDoorSegment(serviceDoor.Bend.position);
+                yield return WalkDoorSegment(serviceDoor.Bend.position, towardRoom: false);
                 yield return WalkDoorSegment(serviceDoor.Backstage.position);
             }
             IsReturning = false;
         }
 
-        private IEnumerator WalkDoorSegment(Vector3 target, System.Func<bool> canContinue = null)
+        private IEnumerator WalkDoorSegment(Vector3 target, System.Func<bool> canContinue = null, bool? towardRoom = null)
         {
             target.y = transform.position.y;
             while ((target - transform.position).sqrMagnitude > 0.0025f && (canContinue == null || canContinue()))
             {
+                if (towardRoom.HasValue && !serviceDoor.PreparePassage(transform, towardRoom.Value))
+                {
+                    _walker.externalSpeed = 0f;
+                    yield return null;
+                    continue;
+                }
                 RotateToward(target - transform.position);
                 _walker.externalSpeed = TravelSpeed;
                 transform.position = Vector3.MoveTowards(transform.position, target, TravelSpeed * Time.deltaTime);

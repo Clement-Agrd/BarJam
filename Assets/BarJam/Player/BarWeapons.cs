@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,6 +10,8 @@ namespace BarJam
     [RequireComponent(typeof(BarRunState))]
     public sealed class BarWeapons : MonoBehaviour
     {
+        private enum DamageProfile { FromSlot, Pistol, Rifle, Shotgun }
+
         [Serializable]
         private struct Weapon
         {
@@ -23,6 +26,9 @@ namespace BarJam
             [Min(1f)] public float projectileSpeed;
             [Min(0.1f)] public float projectileScale;
             [Range(0f, 90f)] public float aimFieldOfView;
+            public DamageProfile damageProfile;
+            public GameObject casingModel;
+            [Min(0.01f)] public float casingScale;
         }
 
         public enum ShotResult { Miss, Alcohol, Error, Damaged }
@@ -34,8 +40,8 @@ namespace BarJam
         [SerializeField] private Weapon[] weapons =
         {
             new Weapon { name = "Pistolet", interval = 0.22f, spread = 1.35f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f, projectileScale = 1f },
-            new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f, aimFieldOfView = 40f },
-            new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f }
+            new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f, aimFieldOfView = 40f, damageProfile = DamageProfile.Rifle },
+            new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f, damageProfile = DamageProfile.Shotgun }
         };
 
         internal sealed class Shot
@@ -171,7 +177,8 @@ namespace BarJam
             if (weapon.projectilePrefab != null)
                 AimFromMuzzle(weapon, aim, ref origin, ref direction);
 
-            var shot = new Shot(this, weaponIndex, projectileCount);
+            int damageIndex = weapon.damageProfile == DamageProfile.FromSlot ? weaponIndex : (int)weapon.damageProfile - 1;
+            var shot = new Shot(this, damageIndex, projectileCount);
             Quaternion cone = Quaternion.LookRotation(direction, aim.up);
             float firstAngle = projectileCount > 1 ? UnityEngine.Random.Range(0f, 2f * Mathf.PI) : 0f;
             for (int i = 0; i < projectileCount; i++)
@@ -188,6 +195,32 @@ namespace BarJam
                 else
                     shot.Resolve(Physics.Raycast(origin, pelletDirection, out RaycastHit hit, weapon.range, hitLayers,
                         QueryTriggerInteraction.Ignore) ? hit.collider : null);
+            }
+            EjectCasing(weapon, aim);
+        }
+
+        private void EjectCasing(Weapon weapon, Transform aim)
+        {
+            if (weapon.casingModel == null) return;
+
+            Vector3 from = aim.TransformPoint(new Vector3(0.26f, -0.22f, 0.65f));
+            var casing = Instantiate(weapon.casingModel, from, aim.rotation);
+            if (casing.scene != gameObject.scene)
+                SceneManager.MoveGameObjectToScene(casing, gameObject.scene);
+            casing.transform.localScale *= Mathf.Max(0.01f, weapon.casingScale);
+            Destroy(casing, 1f);
+            StartCoroutine(FlyCasing(casing.transform, aim.right * 2.2f + aim.up * 1.4f));
+        }
+
+        private static IEnumerator FlyCasing(Transform casing, Vector3 velocity)
+        {
+            while (casing != null)
+            {
+                float step = Time.deltaTime;
+                velocity += Physics.gravity * step;
+                casing.position += velocity * step;
+                casing.Rotate(new Vector3(460f, 320f, 260f) * step);
+                yield return null;
             }
         }
 
