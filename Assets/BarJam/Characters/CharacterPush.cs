@@ -55,6 +55,7 @@ namespace BarJam.Characters
         {
             if (other == null || !CanShove(other)) return;
             var waiter = GetComponent<WaiterServing>();
+            if (waiter != null && waiter.noShove) return;
             if (waiter != null && waiter.enabled)
             {
                 if (!_busy) StartCoroutine(WaiterShove(waiter, other));      // a waiter puts his tray down first

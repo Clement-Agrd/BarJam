@@ -155,6 +155,29 @@ namespace BarJam.Characters
         }
 
         public Vector3 Home => _home;
+
+        /// <summary>True when the tray is empty and he holds nothing: a good moment to give him another job.</summary>
+        public bool TrayEmpty { get { _onTray.RemoveAll(d => d == null); return _onTray.Count == 0 && _held == null && !_trayDown; } }
+
+        /// <summary>World position of the tray (when he put it down).</summary>
+        public Vector3 TrayWorldPos => _tray != null ? _tray.position : transform.position;
+        public bool TrayIsDown => _trayDown;
+
+        /// <summary>He cannot shove anybody (he is busy with an event).</summary>
+        [HideInInspector] public bool noShove;
+
+        /// <summary>Stops the service at once (drinks he carried disappear) so that he can be given another job.</summary>
+        public void AbortService()
+        {
+            StopAllCoroutines();
+            foreach (var d in _onTray) if (d != null) Destroy(d);
+            _onTray.Clear();
+            if (_held != null) Destroy(_held);
+            _held = null;
+            if (_leftHand != null) _leftHand.localPosition = _leftHandRestLocal;
+            _walker.externalSpeed = 0f;
+            freeze = false;
+        }
         public void BeginServing() { holdServing = false; StopAllCoroutines(); StartCoroutine(ServeLoop()); }
 
         void LateUpdate()
@@ -183,6 +206,7 @@ namespace BarJam.Characters
                 {
                     _onTray.RemoveAll(d => d == null);
                     if (_onTray.Count == 0) break;
+                    if (table.eventLock) { foreach (var d in _onTray) if (d != null) Destroy(d); _onTray.Clear(); break; }   // event on this table: no more drinks
                     var drink = _onTray[0];
 
                     Vector3 spot = table.PickSpot(drinkSpacing);
@@ -201,6 +225,8 @@ namespace BarJam.Characters
         CustomerTable ChooseTable()
         {
             var all = new List<CustomerTable>(FindObjectsByType<CustomerTable>(FindObjectsInactive.Exclude));
+            if (all.Count == 0) return null;
+            all.RemoveAll(t => t.eventLock);                  // an event is going on there
             if (all.Count == 0) return null;
             if (all.Count > 1) all.Remove(_lastTable);          // not always the same table
             return all[Random.Range(0, all.Count)];

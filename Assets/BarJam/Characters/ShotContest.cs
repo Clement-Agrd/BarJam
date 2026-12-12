@@ -53,33 +53,51 @@ namespace BarJam.Characters
             get { var b = contestTable.bounds; return new Vector3(b.center.x, b.max.y, b.center.z); }
         }
 
+        [Tooltip("If off, an EventDirector decides when the contest starts (it calls RunEvent).")]
+        public bool autoRun = true;
+        bool _init, _brought;
+
         IEnumerator Start()
         {
             yield return null; yield return null;           // let the others initialise
-            if (bringer == null || board == null || contestTable == null) { Debug.LogWarning("ShotContest: missing references.", this); yield break; }
-
-            foreach (var s in shots) { _shotPos.Add(s.localPosition); _shotRot.Add(s.localRotation); _shotScale.Add(s.localScale); }
-
-            foreach (var r in FindObjectsByType<VikingRage>(FindObjectsInactive.Exclude).Where(x => x.GetComponent<PushLoop>() == null && x.GetComponent<PushVictim>() == null))
-            {
-                var p = new Person
-                {
-                    t = r.transform, walker = r.GetComponent<WindmillWalker>(), drinker = r.GetComponent<VikingDrinker>(),
-                    leftHand = r.transform.Find("left_hand"), rightHand = r.transform.Find("right_hand"),
-                };
-                p.homePos = p.t.position; p.homeRot = p.t.rotation; p.homeExt = p.walker != null ? p.walker.externalSpeed : 0f;
-                if (p.leftHand) p.leftRest = p.leftHand.localPosition;
-                if (p.rightHand) p.rightRest = p.rightHand.localPosition;
-                _vikings.Add(p);
-            }
-
-            yield return BringBoard();
+            if (!autoRun) yield break;
             while (true)
             {
-                yield return RunContest();
+                yield return RunEvent();
                 if (repeatDelay <= 0f) yield break;
                 yield return new WaitForSeconds(repeatDelay);
             }
+        }
+
+        /// <summary>One whole event: the waiter brings the board (the first time only), then the contest.</summary>
+        public IEnumerator RunEvent()
+        {
+            if (bringer == null || board == null || contestTable == null) { Debug.LogWarning("ShotContest: missing references.", this); yield break; }
+            if (!_init)
+            {
+                _init = true;
+                foreach (var s in shots) { _shotPos.Add(s.localPosition); _shotRot.Add(s.localRotation); _shotScale.Add(s.localScale); }
+                foreach (var r in FindObjectsByType<VikingRage>(FindObjectsInactive.Exclude).Where(x => x.GetComponent<PushLoop>() == null && x.GetComponent<PushVictim>() == null))
+                {
+                    var p = new Person
+                    {
+                        t = r.transform, walker = r.GetComponent<WindmillWalker>(), drinker = r.GetComponent<VikingDrinker>(),
+                        leftHand = r.transform.Find("left_hand"), rightHand = r.transform.Find("right_hand"),
+                    };
+                    p.homePos = p.t.position; p.homeRot = p.t.rotation; p.homeExt = p.walker != null ? p.walker.externalSpeed : 0f;
+                    if (p.leftHand) p.leftRest = p.leftHand.localPosition;
+                    if (p.rightHand) p.rightRest = p.rightHand.localPosition;
+                    _vikings.Add(p);
+                }
+            }
+            if (!_brought)
+            {
+                _brought = true;
+                bringer.noShove = true;
+                yield return BringBoard();
+                bringer.noShove = false;
+            }
+            yield return RunContest();
         }
 
         void LateUpdate()
@@ -187,7 +205,7 @@ namespace BarJam.Characters
             var a = drinkers[0]; var b = drinkers[1];
             var others = _vikings.Where(v => v != a && v != b).OrderBy(_ => Random.value).ToList();
             int total = Mathf.Max(2, Mathf.RoundToInt(_vikings.Count * crowdShare));
-            var crowd = others.Take(Mathf.Clamp(total - 2, 0, others.Count)).ToList();
+            var crowd = EventUtil.Balanced(others, p => p.drinker != null ? (object)p.drinker.table : null, Mathf.Clamp(total - 2, 0, others.Count));
 
             foreach (var v in _vikings) if (v.drinker != null) v.drinker.paused = true;
             float wait = 0f;

@@ -156,7 +156,7 @@ namespace BarJam
                     case BarTarget.TargetKind.Customer: customers++; break;
                 }
 
-                target.Hit();
+                target.Hit(weaponIndex);
             }
 
             lastImpact = Time.time;
