@@ -79,7 +79,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "ZQSD / fl\xE8ches  Bouger     Maj  Courir     C  Glisser sur une table     Clic  Tirer"
+  m_Text: "ZQSD  Bouger    Maj  Courir    Espace  Glisser    Clic gauche  Tirer    Clic droit  Viser (sniper)"
 --- !u!1 &31923521833595146
 GameObject:
   m_ObjectHideFlags: 0
@@ -717,7 +717,7 @@ MonoBehaviour:
   weapons:
   - name: Pistolet
     interval: 0.22
-    spread: 1.65
+    spread: 1.35
     projectiles: 1
     range: 28
     repeatWhileHeld: 1
@@ -735,6 +735,7 @@ MonoBehaviour:
     muzzle: {fileID: 5710992313113429665}
     projectileSpeed: 84
     projectileScale: 1.5
+    aimFieldOfView: 40
   - name: "Fusil \xE0 pompe"
     interval: 0.8
     spread: 5

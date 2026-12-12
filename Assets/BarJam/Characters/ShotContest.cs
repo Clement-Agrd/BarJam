@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using BarJam.FX;
 using UnityEngine;
 
 namespace BarJam.Characters
@@ -8,7 +9,7 @@ namespace BarJam.Characters
     /// <summary>
     /// Shot-drinking contest. The waiter who spawns holding the shot board puts his tray down, runs to the contest table
     /// and puts the board on it. Two vikings drink the shots as fast as they can, and up to three vikings gather
-    /// around the table to watch. Afterwards everybody goes back to what he was doing. It starts again after a while.
+    /// around the table to watch. Afterwards the board disappears and everybody goes back to what he was doing.
     /// </summary>
     public class ShotContest : MonoBehaviour
     {
@@ -26,7 +27,7 @@ namespace BarJam.Characters
         public float duelistDistance = 1.15f;
         public float runSpeed = 5f;
         public float vikingSpeed = 2.6f;
-        [Tooltip("Seconds between two contests (0 = only one).")]
+        [Tooltip("Seconds before retrying if the contest cannot start (0 = one attempt).")]
         public float repeatDelay = 35f;
         [Tooltip("Hand speed of the duelists (lower = faster).")]
         public Vector2 duelistSpeed = new Vector2(0.28f, 0.42f);
@@ -39,9 +40,6 @@ namespace BarJam.Characters
             public Transform leftHand, rightHand; public Vector3 leftRest, rightRest;
         }
 
-        readonly List<Vector3> _shotPos = new List<Vector3>();
-        readonly List<Quaternion> _shotRot = new List<Quaternion>();
-        readonly List<Vector3> _shotScale = new List<Vector3>();
         bool _carrying, _cheering;
         Transform _wLeft, _wRight;
         Vector3 _wLeftRest, _wRightRest;
@@ -54,23 +52,31 @@ namespace BarJam.Characters
 
         [Tooltip("If off, an EventDirector decides when the contest starts (it calls RunEvent).")]
         public bool autoRun = true;
-        bool _init, _brought;
+        public bool HasStarted { get; private set; }
+
+        void Awake()
+        {
+            foreach (var shot in shots)
+                if (shot != null && shot.TryGetComponent(out BottleShatter shatter))
+                    shatter.respawnDelay = 0f;
+        }
 
         IEnumerator Start()
         {
             yield return null; yield return null;           // let the others initialise
             if (!autoRun) yield break;
-            while (true)
+            while (!HasStarted)
             {
                 yield return RunEvent();
-                if (repeatDelay <= 0f) yield break;
+                if (HasStarted || repeatDelay <= 0f) yield break;
                 yield return new WaitForSeconds(repeatDelay);
             }
         }
 
-        /// <summary>One whole event: the waiter brings the board (the first time only), then the contest.</summary>
+        /// <summary>Brings the board and runs the single contest for this game.</summary>
         public IEnumerator RunEvent()
         {
+            if (HasStarted) yield break;
             if (bringer == null || board == null || contestTable == null) { Debug.LogWarning("ShotContest: missing references.", this); yield break; }
             var serviceTable = contestTable.GetComponentInParent<CustomerTable>();
             if (serviceTable != null && serviceTable.eventLock) yield break;
@@ -82,6 +88,7 @@ namespace BarJam.Characters
             var duelists = drinkers.Where(v => serviceTable == null || v.table == serviceTable).Take(2)
                 .OrderBy(v => v.transform.position.x).ToArray();
             if (duelists.Length < 2) yield break;
+            HasStarted = true;
 
             int spectatorCount = Mathf.Clamp(Mathf.RoundToInt(drinkers.Length * crowdShare) - 2, 0, 3);
             var crowd = drinkers.Where(v => v != duelists[0] && v != duelists[1]).Take(spectatorCount).Select(CreatePerson).ToArray();
@@ -90,24 +97,15 @@ namespace BarJam.Characters
             var participants = new[] { a, b }.Concat(crowd).ToArray();
             foreach (var participant in participants) participant.drinker.paused = true;
 
-            if (!_init)
-            {
-                _init = true;
-                foreach (var s in shots) { _shotPos.Add(s.localPosition); _shotRot.Add(s.localRotation); _shotScale.Add(s.localScale); }
-            }
             if (serviceTable != null)
             {
                 serviceTable.eventLock = true;
                 serviceTable.ClearDrinks();
             }
 
-            if (!_brought)
-            {
-                _brought = true;
-                bringer.noShove = true;
-                yield return BringBoard();
-                bringer.noShove = false;
-            }
+            bringer.noShove = true;
+            yield return BringBoard();
+            bringer.noShove = false;
             yield return RunContest(a, b, crowd, participants);
             if (serviceTable != null) serviceTable.eventLock = false;
         }
@@ -222,7 +220,6 @@ namespace BarJam.Characters
 
         IEnumerator RunContest(Person a, Person b, Person[] crowd, Person[] participants)
         {
-            RefillShots();
             Vector3 top = TableTop;
             var c = new Vector3(top.x, 0f, top.z);
 
@@ -244,7 +241,8 @@ namespace BarJam.Characters
             while (_moving > 0) yield return null;
 
             // the shots are shared: the western half is for 'a', the eastern half for 'b'
-            var live = shots.Where(s => s.gameObject.activeSelf && (s.GetComponent<BarJam.FX.BottleShatter>() == null || !s.GetComponent<BarJam.FX.BottleShatter>().IsBroken)).ToList();
+            var live = shots.Where(s => s != null && s.gameObject.activeSelf &&
+                (!s.TryGetComponent(out BottleShatter shatter) || !shatter.IsBroken)).ToList();
             var mineA = live.Where(s => s.position.x <= top.x).OrderBy(s => (s.position - a.t.position).sqrMagnitude).ToList();
             var mineB = live.Where(s => s.position.x > top.x).OrderBy(s => (s.position - b.t.position).sqrMagnitude).ToList();
             while (mineA.Count > mineB.Count + 1) { var m = mineA[mineA.Count - 1]; mineA.RemoveAt(mineA.Count - 1); mineB.Add(m); }
@@ -259,6 +257,7 @@ namespace BarJam.Characters
             StartCoroutine(Duel(a, mineA, v => { finishA = Time.time - t0; }, n => _countA = n));
             StartCoroutine(Duel(b, mineB, v => { finishB = Time.time - t0; }, n => _countB = n));
             while (finishA < 0f || finishB < 0f) yield return null;
+            board.gameObject.SetActive(false);
 
             // the winner raises his arms
             var winner = _countA != _countB ? (_countA > _countB ? a : b) : (finishA <= finishB ? a : b);
@@ -281,7 +280,7 @@ namespace BarJam.Characters
             int drunk = 0;
             foreach (var s in mine)
             {
-                var sh = s != null ? s.GetComponent<BarJam.FX.BottleShatter>() : null;
+                var sh = s != null ? s.GetComponent<BottleShatter>() : null;
                 if (s == null || !s.gameObject.activeSelf || (sh != null && sh.IsBroken)) continue;   // broken by the player: nothing to drink
                 yield return p.drinker.DrinkRoutine(s.gameObject, speed, shotDrinkTime, false);
                 drunk++; count(drunk);
@@ -373,29 +372,5 @@ namespace BarJam.Characters
             return Quaternion.LookRotation(p.walker.frontIsNegativeZ ? -dir.normalized : dir.normalized, Vector3.up);
         }
 
-        void RefillShots()
-        {
-            for (int i = 0; i < shots.Length; i++)
-            {
-                var s = shots[i];
-                bool wasGone = !s.gameObject.activeSelf;
-                var sh = s.GetComponent<BarJam.FX.BottleShatter>();
-                if (sh != null) sh.Restore();
-                s.gameObject.SetActive(true);
-                s.localPosition = _shotPos[i]; s.localRotation = _shotRot[i];
-                if (wasGone) StartCoroutine(Pop(s, _shotScale[i])); else s.localScale = _shotScale[i];
-            }
-        }
-
-        static IEnumerator Pop(Transform t, Vector3 full)
-        {
-            for (float e = 0f; e < 0.3f; e += Time.deltaTime)
-            {
-                if (t == null) yield break;
-                t.localScale = full * Mathf.SmoothStep(0f, 1f, e / 0.3f);
-                yield return null;
-            }
-            if (t != null) t.localScale = full;
-        }
     }
 }

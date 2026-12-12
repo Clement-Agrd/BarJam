@@ -44,6 +44,11 @@ namespace BarJam.Characters
         /// <summary>Called every frame while this character cannot get past 'other'.</summary>
         public void Blocked(CharacterPush other, float dt)
         {
+            if (other != null && GetComponent<VikingRage>() != null && other.GetComponent<VikingRage>() != null)
+            {
+                Free();
+                return;
+            }
             _blocked += dt;
             if (_blocked < blockedTime || _cool > 0f || other == null) return;
             _blocked = 0f; _cool = cooldown;
@@ -120,6 +125,8 @@ namespace BarJam.Characters
         }
 
         public void Free() { _blocked = 0f; }
+
+        internal void SetHome() => _home = transform.position;
 
         public void Knock(Vector3 dir)
         {

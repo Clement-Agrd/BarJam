@@ -37,6 +37,7 @@ namespace BarJam
         private InputAction slide;
         private InputAction sprint;
         private InputAction fire;
+        private InputAction aim;
         private InputAction previous;
         private InputAction next;
         private float standingHeight;
@@ -60,9 +61,10 @@ namespace BarJam
             playerMap = actions.FindActionMap("Player", true);
             move = playerMap.FindAction("Move", true);
             look = playerMap.FindAction("Look", true);
-            slide = playerMap.FindAction("Crouch", true);
+            slide = playerMap.FindAction("Slide", true);
             sprint = playerMap.FindAction("Sprint", true);
             fire = playerMap.FindAction("Attack", true);
+            aim = playerMap.FindAction("Aim", true);
             previous = playerMap.FindAction("Previous", true);
             next = playerMap.FindAction("Next", true);
         }
@@ -76,6 +78,7 @@ namespace BarJam
         private void OnDisable()
         {
             playerMap.Disable();
+            weapons.ResetAim();
             SetCursorLock(false);
         }
 
@@ -88,6 +91,7 @@ namespace BarJam
         {
             if (run.IsGameOver)
             {
+                weapons.ResetAim();
                 SetCursorLock(false);
                 if (!restarting && (Keyboard.current?.rKey.wasPressedThisFrame == true ||
                                     Gamepad.current?.startButton.wasPressedThisFrame == true))
@@ -108,6 +112,7 @@ namespace BarJam
 
             if (Cursor.lockState != CursorLockMode.Locked)
             {
+                weapons.ResetAim();
                 if (Mouse.current?.leftButton.wasPressedThisFrame == true)
                     SetCursorLock(true);
 
@@ -115,21 +120,22 @@ namespace BarJam
             }
 
             float deltaTime = Time.deltaTime;
-            RotateView(deltaTime);
-            Move(deltaTime);
-
             if (previous.WasPressedThisFrame())
                 weapons.SelectRelative(-1);
             if (next.WasPressedThisFrame())
                 weapons.SelectRelative(1);
 
+            weapons.UpdateAim(aim.IsPressed(), deltaTime);
+            RotateView(deltaTime);
+            Move(deltaTime);
             weapons.TryFire(fire.WasPressedThisFrame(), fire.IsPressed());
         }
 
         private void RotateView(float deltaTime)
         {
             Vector2 aim = look.ReadValue<Vector2>();
-            float sensitivity = look.activeControl?.device is Pointer ? mouseSensitivity : stickTurnSpeed * deltaTime;
+            float sensitivity = (look.activeControl?.device is Pointer ? mouseSensitivity : stickTurnSpeed * deltaTime) *
+                weapons.AimSensitivity;
             transform.Rotate(0f, aim.x * sensitivity, 0f);
             pitch = Mathf.Clamp(pitch - aim.y * sensitivity, -85f, 85f);
             view.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
@@ -178,9 +184,10 @@ namespace BarJam
             Vector3 across = Vector3.zero;
             for (int i = 0; i < count; i++)
             {
-                if (nearbySurfaces[i] is not BoxCollider surface ||
-                    !surface.TryGetComponent(out BarSlideTable table) || !table.isActiveAndEnabled ||
-                    !table.TryGetSlide(surface, feet, approach, reach, maxTableHeight, out Vector3 entry, out float distance))
+                Collider surface = nearbySurfaces[i];
+                if (!surface.TryGetComponent(out BarSlideTable table) || !table.isActiveAndEnabled ||
+                    !table.TryGetSlide(surface, feet, approach, reach, maxTableHeight,
+                        out Vector3 entry, out Vector3 direction, out float distance))
                     continue;
 
                 Vector3 toEdge = Vector3.ProjectOnPlane(entry - feet, Vector3.up);
@@ -188,7 +195,7 @@ namespace BarJam
                     continue;
 
                 closestEdge = toEdge.sqrMagnitude;
-                across = toEdge.normalized;
+                across = direction;
                 rise = entry.y - feet.y + motor.skinWidth + 0.01f;
                 travel = distance + motor.radius + 2f * motor.skinWidth;
             }

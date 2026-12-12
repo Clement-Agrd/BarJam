@@ -78,6 +78,14 @@ namespace BarJam.Characters
 
         internal bool TryTakeDrink(GameObject drink) => drinks.Remove(drink);
 
+        internal void ReleaseSpot(Vector3 spot)
+        {
+            int index = _reserved.IndexOf(spot);
+            if (index < 0) return;
+            _reserved.RemoveAt(index);
+            _reservedAt.RemoveAt(index);
+        }
+
         /// <summary>A free point of the table top, within reach of one of the vikings.</summary>
         public Vector3 PickSpot(float spacing)
         {

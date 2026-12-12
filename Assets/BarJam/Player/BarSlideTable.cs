@@ -3,31 +3,49 @@ using UnityEngine;
 namespace BarJam
 {
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(BoxCollider))]
     public sealed class BarSlideTable : MonoBehaviour
     {
-        internal bool TryGetSlide(BoxCollider surface, Vector3 feet, Vector3 approach, float reach, float maxRise,
-            out Vector3 entry, out float distance)
+        internal bool TryGetSlide(Collider surface, Vector3 feet, Vector3 approach, float reach, float maxRise,
+            out Vector3 entry, out Vector3 direction, out float distance)
         {
             Bounds bounds = surface.bounds;
-            Vector3 atTableHeight = new(feet.x, bounds.center.y, feet.z);
+            float tabletopHeight = bounds.max.y - Mathf.Min(0.03f, bounds.extents.y * 0.25f);
+            Vector3 atTableHeight = new(feet.x, tabletopHeight, feet.z);
             Vector3 edge = surface.ClosestPoint(atTableHeight);
             Vector3 toEdge = Vector3.ProjectOnPlane(edge - atTableHeight, Vector3.up);
-            Vector3 across = toEdge.normalized;
             float rise = bounds.max.y - feet.y;
 
-            entry = new Vector3(edge.x, bounds.max.y, edge.z);
+            entry = Vector3.zero;
+            direction = Vector3.zero;
             distance = 0f;
-            if (rise <= 0.05f || rise > maxRise || toEdge.sqrMagnitude > reach * reach || Vector3.Dot(across, approach) < 0.3f)
+            if (rise <= 0.05f || rise > maxRise || toEdge.sqrMagnitude > reach * reach ||
+                Vector3.Dot(toEdge.normalized, approach) < 0.3f)
                 return false;
 
             float traceDistance = bounds.size.magnitude + reach;
-            var reverseRay = new Ray(atTableHeight + across * traceDistance, -across);
-            if (!surface.Raycast(reverseRay, out RaycastHit farEdge, traceDistance))
-                return false;
+            RaycastHit nearEdge = default;
+            Vector3 across = Vector3.zero;
+            float exit = 0f;
+            if (TryCross(approach) || TryCross(toEdge.normalized))
+            {
+                entry = new Vector3(nearEdge.point.x, bounds.max.y, nearEdge.point.z);
+                direction = across;
+                distance = exit;
+                return true;
+            }
+            return false;
 
-            distance = traceDistance - farEdge.distance;
-            return true;
+            bool TryCross(Vector3 heading)
+            {
+                if (!surface.Raycast(new Ray(atTableHeight, heading), out nearEdge, reach))
+                    return false;
+                var reverseRay = new Ray(atTableHeight + heading * traceDistance, -heading);
+                if (!surface.Raycast(reverseRay, out RaycastHit farEdge, traceDistance))
+                    return false;
+                across = heading;
+                exit = traceDistance - farEdge.distance;
+                return exit - nearEdge.distance >= 0.3f;
+            }
         }
     }
 }

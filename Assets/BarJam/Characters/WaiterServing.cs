@@ -78,7 +78,7 @@ namespace BarJam.Characters
         CustomerTable _lastTable;
         readonly List<GameObject> _onTray = new List<GameObject>();
         GameObject _held;
-        Vector3 _heldOffset;
+        Vector3 _heldOffset, _heldTrayPosition;
 
         void Start()
         {
@@ -170,7 +170,7 @@ namespace BarJam.Characters
         public Vector3 TrayWorldPos => _tray != null ? _tray.position : transform.position;
         public bool TrayIsDown => _trayDown;
         public bool IsReturning { get; private set; }
-        public bool CanCarryBarrel => isActiveAndEnabled && _walker != null && !holdServing && !noShove && !freeze && !_trayDown && !IsReturning;
+        public bool CanCarryBarrel => isActiveAndEnabled && _walker != null && !holdServing && !noShove && !freeze && !IsReturning && TrayEmpty;
         private float TravelSpeed => IsReturning ? Mathf.Max(walkSpeed, returnSpeed) : walkSpeed;
 
         public void AssignDoor(WaiterDoor door) => serviceDoor = door;
@@ -212,50 +212,68 @@ namespace BarJam.Characters
         {
             // not all waiters leave at the same time
             yield return new WaitForSeconds(Random.Range(0f, 2.5f));
+            var skipped = new HashSet<CustomerTable>();
+            var retryDelay = new WaitForSeconds(0.35f);
             while (true)
             {
                 yield return new WaitForSeconds(Random.Range(reloadDelay.x, reloadDelay.y));
-                var table = ChooseTable();
+                var table = ChooseTable(skipped);
                 if (table == null) continue;
 
                 int upperLimit = Mathf.Clamp(maxDrinks, 1, TrayCapacity);
                 int lowerLimit = Mathf.Clamp(minDrinks, 1, upperLimit);
                 yield return LoadTray(Random.Range(lowerLimit, upperLimit + 1));
-                if (HasServiceDrinks()) yield return EnterRoom(HasServiceDrinks);
 
-                // serve drinks one by one, each at a free spot next to a customer
-                while (true)
+                while (HasServiceDrinks())
                 {
                     _onTray.RemoveAll(d => !IsDrinkIntact(d));
-                    if (_onTray.Count == 0) break;
-                    if (table.eventLock || !table.HasCustomers)
+                    if (!CanServe(table) || skipped.Contains(table))
                     {
-                        foreach (var item in _onTray) if (item != null) Destroy(item);
-                        _onTray.Clear();
-                        break;
+                        table = ChooseTable(skipped);
+                        if (table == null)
+                        {
+                            skipped.Clear();
+                            yield return retryDelay;
+                            continue;
+                        }
                     }
-                    var drink = _onTray[0];
 
+                    bool CanFinishDelivery() => HasServiceDrinks() && CanServe(table);
+                    yield return EnterRoom(CanFinishDelivery);
+                    if (!CanFinishDelivery()) continue;
+                    var drink = _onTray[0];
                     Vector3 spot = table.PickSpot(drinkSpacing);
-                    Vector3 stand = FreeStand(table.StandPoint(spot, standDistance));
-                    yield return WalkTo(stand, HasServiceDrinks);
-                    if (!HasServiceDrinks()) break;
-                    Vector3 toTable = table.Center - transform.position; toTable.y = 0f;
-                    yield return FaceDirection(toTable.sqrMagnitude > 0.01f ? toTable.normalized : Vector3.back, HasServiceDrinks);
-                    if (table.eventLock || !table.HasCustomers) continue;
-                    yield return PlaceWithLeftHand(drink, spot, table);
+                    if (TryFindServiceStand(table, spot, out Vector3 stand))
+                    {
+                        yield return WalkTo(stand, CanFinishDelivery);
+                        if (CanFinishDelivery() && At(stand, 0.25f))
+                        {
+                            Vector3 toTable = table.Center - transform.position;
+                            toTable.y = 0f;
+                            yield return FaceDirection(toTable, CanFinishDelivery);
+                            yield return PlaceWithLeftHand(drink, spot, table);
+                            _lastTable = table;
+                        }
+                        else if (CanFinishDelivery())
+                            skipped.Add(table);
+                    }
+                    else
+                        skipped.Add(table);
+                    if (table != null) table.ReleaseSpot(spot);
                 }
 
-                _lastTable = table;
+                _onTray.RemoveAll(d => !IsDrinkIntact(d));
+                skipped.Clear();
                 yield return ReturnToDoor();
             }
         }
 
-        CustomerTable ChooseTable()
+        static bool CanServe(CustomerTable table) => table != null && table.isActiveAndEnabled && !table.eventLock && table.HasCustomers;
+
+        CustomerTable ChooseTable(HashSet<CustomerTable> skipped)
         {
             var all = new List<CustomerTable>(FindObjectsByType<CustomerTable>(FindObjectsInactive.Exclude));
-            if (all.Count == 0) return null;
-            all.RemoveAll(t => t.eventLock || !t.HasCustomers);
+            all.RemoveAll(t => !CanServe(t) || skipped.Contains(t));
             if (all.Count == 0) return null;
             if (all.Count > 1) all.Remove(_lastTable);          // not always the same table
             return all[Random.Range(0, all.Count)];
@@ -322,7 +340,7 @@ namespace BarJam.Characters
 
         IEnumerator PlaceWithLeftHand(GameObject drink, Vector3 tableSpot, CustomerTable table)
         {
-            bool CanPlaceDrink() => IsDrinkIntact(drink) && !table.eventLock;
+            bool CanPlaceDrink() => IsDrinkIntact(drink) && CanServe(table);
             if (!CanPlaceDrink()) yield break;
 
             Bounds db = ObjectBounds(drink);
@@ -331,26 +349,27 @@ namespace BarJam.Characters
 
             // 1. reach above the drink on the tray, then down to it
             yield return MoveHand(pickAbove, handMoveTime, CanPlaceDrink);
-            if (!CanPlaceDrink()) { yield return GiveUp(drink); yield break; }
+            if (!CanPlaceDrink()) { ResetDrinkHand(); yield break; }
             yield return MoveHand(drink.transform.position + Vector3.up * (footToPivot * 0.4f), handMoveTime * 0.5f, CanPlaceDrink);
-            if (!CanPlaceDrink()) { yield return GiveUp(drink); yield break; }
+            if (!CanPlaceDrink()) { ResetDrinkHand(); yield break; }
 
             // 2. grab it
             _onTray.Remove(drink);
             _held = drink;
+            _heldTrayPosition = drink.transform.localPosition;
             _heldOffset = drink.transform.position - _leftHand.position; // keeps the drink exactly where it is in the hand
             yield return MoveHand(_leftHand.position + Vector3.up * 0.3f, handMoveTime * 0.6f, CanPlaceDrink);
-            if (!CanPlaceDrink()) { yield return GiveUp(drink); yield break; }
+            if (!CanPlaceDrink()) { ResetDrinkHand(); yield break; }
 
             // 3. carry it over the table spot, lower it
             Vector3 overSpot = new Vector3(tableSpot.x, tableSpot.y + footToPivot + 0.35f, tableSpot.z) - _heldOffset;
             yield return MoveHand(overSpot, handMoveTime * 1.4f, CanPlaceDrink);
-            if (!CanPlaceDrink()) { yield return GiveUp(drink); yield break; }
+            if (!CanPlaceDrink()) { ResetDrinkHand(); yield break; }
             Vector3 lowered = new Vector3(tableSpot.x, tableSpot.y + footToPivot + 0.02f, tableSpot.z) - _heldOffset;
             yield return MoveHand(lowered, handMoveTime * 0.6f, CanPlaceDrink);
-            if (!CanPlaceDrink() || !table.HasCustomers)
+            if (!CanPlaceDrink())
             {
-                yield return GiveUp(drink);
+                ResetDrinkHand();
                 yield break;
             }
 
@@ -365,13 +384,15 @@ namespace BarJam.Characters
             _leftHand.localPosition = _leftHandRestLocal;
         }
 
-        // the drink was destroyed (shot) before it reached the table: the hand just goes back
-        IEnumerator GiveUp(GameObject drink)
+        // A cancelled delivery puts the same bottle back on the tray.
+        void ResetDrinkHand()
         {
-            _onTray.Remove(drink);
+            if (IsDrinkIntact(_held))
+            {
+                _held.transform.localPosition = _heldTrayPosition;
+                _onTray.Insert(0, _held);
+            }
             _held = null;
-            if (IsDrinkIntact(drink)) Destroy(drink);
-            if (HasServiceDrinks()) yield return MoveHand(RestWorldPos() + Vector3.up * 0.15f, handMoveTime * 0.6f, HasServiceDrinks);
             _leftHand.localPosition = _leftHandRestLocal;
         }
 
@@ -399,11 +420,62 @@ namespace BarJam.Characters
         public IEnumerator WalkTo(Vector3 target, System.Func<bool> canContinue = null)
         {
             target.y = transform.position.y;
-            var path = PlanPath(transform.position, target);
-            for (int i = 1; i < path.Count; i++)
+            var obstacles = CollectStaticObstacles();
+            float deadline = Time.time + Mathf.Max(5f, Vector3.Distance(transform.position, target) / Mathf.Max(TravelSpeed, 0.1f) * 2.8f + 3f);
+            float retryAt = 0f;
+            List<Vector3> path = null;
+            int next = 0;
+            var push = GetComponent<CharacterPush>();
+
+            while (!At(target, 0.05f) && Time.time < deadline && (canContinue == null || canContinue()))
             {
-                if (canContinue != null && !canContinue()) break;
-                yield return WalkStraight(path[i], canContinue);
+                if (freeze || Time.time < retryAt)
+                {
+                    _walker.externalSpeed = 0f;
+                    yield return null;
+                    continue;
+                }
+
+                if (path == null)
+                {
+                    var occupied = new List<Rect2>(obstacles);
+                    foreach (var other in OthersT)
+                        if (other != null && other != transform)
+                            occupied.Add(new Rect2(other.position, minSeparation, minSeparation).AllowExit(transform.position));
+                    path = FindPath(transform.position, target, occupied, allowOccupiedGoal: false);
+                    next = 1;
+                    if (path.Count == 1)
+                    {
+                        path = null;
+                        retryAt = Time.time + 0.25f;
+                        continue;
+                    }
+                }
+
+                Vector3 to = path[next] - transform.position;
+                float distance = to.magnitude;
+                float speed = Mathf.Min(TravelSpeed, distance * 6f + 0.6f);
+                Vector3 step = Vector3.MoveTowards(transform.position, path[next], speed * Time.deltaTime);
+                Vector3 lookAhead = Vector3.MoveTowards(transform.position, path[next], Mathf.Max(0.45f, speed * Time.deltaTime));
+                Transform blocker = BlockingCharacter(lookAhead);
+                if (blocker != null)
+                {
+                    if (push != null && blocker.TryGetComponent(out CharacterPush blockedBy))
+                        push.Blocked(blockedBy, Time.deltaTime);
+                    _walker.externalSpeed = 0f;
+                    path = null;
+                    retryAt = Time.time + 0.2f;
+                    yield return null;
+                    continue;
+                }
+
+                if (push != null) push.Free();
+                transform.position = step;
+                _walker.externalSpeed = speed;
+                if (to.sqrMagnitude > 0.0001f) RotateToward(to);
+                if (_leftHand != null && _held == null) _leftHand.localPosition = _leftHandRestLocal;
+                if (step == path[next] && ++next == path.Count) break;
+                yield return null;
             }
             _walker.externalSpeed = 0f;
         }
@@ -477,8 +549,8 @@ namespace BarJam.Characters
                 float w = 1f - d / avoidRadius;
                 // go around on the right-hand side, so two characters facing each other do not block
                 Vector3 side = Vector3.Cross(Vector3.up, desired);
-                bool ahead = Vector3.Dot(-away, desired) > 0f;
-                steer += away.normalized * w * 1.5f + (ahead ? side * w * 1.2f : Vector3.zero);
+                bool ahead = Vector3.Dot(-away / d, desired) > 0.3f;
+                steer += ahead ? side * w * 2.4f : away.normalized * w * 1.5f;
                 if (d < minSeparation) { close = true; self.position += away.normalized * (minSeparation - d) * 0.5f; if (d < nearestD) { nearestD = d; nearest = other; } }
             }
             // blocked for a while: shove the one in the way
@@ -494,51 +566,56 @@ namespace BarJam.Characters
             return steer == Vector3.zero ? desired : (desired + steer).normalized;
         }
 
-        IEnumerator WalkStraight(Vector3 target, System.Func<bool> canContinue)
+        private Transform BlockingCharacter(Vector3 step)
         {
-            target.y = transform.position.y;
-            float blocked = 0f;
-            float deadline = Time.time + Mathf.Max(3f, Vector3.Distance(transform.position, target) / Mathf.Max(TravelSpeed, 0.1f) * 2f + 2f);
-            while (Time.time < deadline && (canContinue == null || canContinue()))
+            float clearance = minSeparation * 0.8f;
+            Vector3 movement = step - transform.position;
+            if (movement.sqrMagnitude < 0.000001f) return null;
+            foreach (var other in OthersT)
             {
-                if (freeze) { _walker.externalSpeed = 0f; yield return null; continue; }
-                Vector3 to = target - transform.position; to.y = 0f;
-                float dist = to.magnitude;
-                if (dist < 0.05f) break;
-                if (blocked > 3.5f && dist < 0.6f) break;                   // someone is standing on the spot: stop next to it
-
-                Vector3 desired = to / dist;
-                Vector3 dir = Steer(transform, desired, out bool close);
-                blocked = close ? blocked + Time.deltaTime : 0f;
-
-                float speed = Mathf.Min(TravelSpeed, dist * 6f + 0.6f);     // slow down when arriving
-                if (close) speed *= 0.5f;
-                _walker.externalSpeed = speed;
-                float step = Mathf.Min(speed * Time.deltaTime, dist);
-                transform.position += dir * step;
-                RotateToward(dir);
-                if (_leftHand != null && _held == null) _leftHand.localPosition = _leftHandRestLocal;
-                yield return null;
+                if (other == null || other == transform) continue;
+                Vector3 start = transform.position - other.position; start.y = 0f;
+                float fraction = -Vector3.Dot(start, movement) / movement.sqrMagnitude;
+                if (fraction <= 0f) continue;
+                Vector3 nearest = start + movement * Mathf.Min(1f, fraction);
+                if (nearest.sqrMagnitude < clearance * clearance)
+                    return other;
             }
-            if ((target - transform.position).sqrMagnitude < 0.0025f) transform.position = target;
+            return null;
         }
 
-        // moves the stand point sideways if another waiter is already standing there
-        Vector3 FreeStand(Vector3 stand)
+        private bool At(Vector3 point, float distance)
         {
-            foreach (float off in new[] { 0f, 0.8f, -0.8f, 1.6f, -1.6f })
+            Vector3 offset = point - transform.position;
+            offset.y = 0f;
+            return offset.sqrMagnitude <= distance * distance;
+        }
+
+        private bool TryFindServiceStand(CustomerTable table, Vector3 spot, out Vector3 stand)
+        {
+            var obstacles = CollectStaticObstacles();
+            foreach (var other in OthersT)
+                if (other != null && other != transform)
+                    obstacles.Add(new Rect2(other.position, minSeparation, minSeparation));
+
+            stand = table.StandPoint(spot, standDistance);
+            if (IsClear(stand, obstacles)) return true;
+
+            Vector3 center = table.Center;
+            center.y = 0f;
+            float radius = table.Radius + standDistance;
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < 12; i++)
             {
-                var c = stand + Vector3.right * off;
-                bool free = true;
-                foreach (var o in All)
-                {
-                    if (o == null || o.transform == transform) continue;
-                    Vector3 d = o.transform.position - c; d.y = 0f;
-                    if (d.magnitude < 0.8f) { free = false; break; }
-                }
-                if (free) return c;
+                float angle = i * (Mathf.PI / 6f);
+                Vector3 point = center + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * radius;
+                if (!IsClear(point, obstacles)) continue;
+                float cost = Vector3.Distance(point, transform.position) + Vector3.Distance(point, spot);
+                if (cost >= best) continue;
+                best = cost;
+                stand = point;
             }
-            return stand;
+            return !float.IsPositiveInfinity(best);
         }
 
         public IEnumerator FaceDirection(Vector3 dir, System.Func<bool> canContinue = null)
@@ -564,27 +641,47 @@ namespace BarJam.Characters
 
         // ------------------------------------------------------------------ going around obstacles
 
-        struct Rect2 { public float minX, maxX, minZ, maxZ; }
+        readonly struct Rect2
+        {
+            public readonly float minX, maxX, minZ, maxZ;
 
-        List<Rect2> CollectObstacles()
+            public Rect2(Vector3 center, float radiusX, float radiusZ)
+                : this(center.x - radiusX, center.x + radiusX, center.z - radiusZ, center.z + radiusZ) { }
+
+            private Rect2(float minX, float maxX, float minZ, float maxZ)
+            {
+                this.minX = minX; this.maxX = maxX;
+                this.minZ = minZ; this.maxZ = maxZ;
+            }
+
+            // A customer can enter the clearance area while the waiter is walking.
+            // Keep the part of the obstacle ahead of the waiter so he can step away and go around it.
+            public Rect2 AllowExit(Vector3 origin)
+            {
+                if (!Inside(origin, this)) return this;
+
+                float x = origin.x - (minX + maxX) * 0.5f;
+                float z = origin.z - (minZ + maxZ) * 0.5f;
+                if (Mathf.Abs(x) >= Mathf.Abs(z))
+                    return x < 0f ? new Rect2(origin.x, maxX, minZ, maxZ) : new Rect2(minX, origin.x, minZ, maxZ);
+                return z < 0f ? new Rect2(minX, maxX, origin.z, maxZ) : new Rect2(minX, maxX, minZ, origin.z);
+            }
+        }
+
+        List<Rect2> CollectStaticObstacles()
         {
             var list = new List<Rect2>();
             foreach (var t in FindObjectsByType<CustomerTable>(FindObjectsInactive.Exclude))
             {
-                var c = t.Center; float r = t.Radius + obstacleMargin * 0.5f;
-                list.Add(new Rect2 { minX = c.x - r, maxX = c.x + r, minZ = c.z - r, maxZ = c.z + r });
-            }
-            foreach (var v in FindObjectsByType<VikingDrinker>(FindObjectsInactive.Exclude))
-            {
-                var p = v.transform.position; float r = 0.55f;
-                list.Add(new Rect2 { minX = p.x - r, maxX = p.x + r, minZ = p.z - r, maxZ = p.z + r });
+                float radius = t.Radius + obstacleMargin * 0.5f;
+                list.Add(new Rect2(t.Center, radius, radius));
             }
             if (extraObstacles != null)
                 foreach (var rend in extraObstacles)
                 {
                     if (rend == null) continue;
                     var b = rend.bounds;
-                    list.Add(new Rect2 { minX = b.min.x - obstacleMargin, maxX = b.max.x + obstacleMargin, minZ = b.min.z - obstacleMargin, maxZ = b.max.z + obstacleMargin });
+                    list.Add(new Rect2(b.center, b.extents.x + obstacleMargin, b.extents.z + obstacleMargin));
                 }
             return list;
         }
@@ -614,38 +711,90 @@ namespace BarJam.Characters
 
         public List<Vector3> PlanPath(Vector3 from, Vector3 to)
         {
-            var obstacles = CollectObstacles();
-            // an obstacle that already contains the start or the end point cannot be avoided: ignore it
-            obstacles.RemoveAll(o => Inside(from, o) || Inside(to, o));
+            var obstacles = CollectStaticObstacles();
+            foreach (var customer in FindObjectsByType<VikingDrinker>(FindObjectsInactive.Exclude))
+                obstacles.Add(new Rect2(customer.transform.position, 0.55f, 0.55f));
+            return FindPath(from, to, obstacles, allowOccupiedGoal: true);
+        }
 
-            var path = new List<Vector3> { from, to };
-            for (int iter = 0; iter < 12; iter++)
+        static bool IsClear(Vector3 point, List<Rect2> obstacles)
+        {
+            foreach (var obstacle in obstacles)
+                if (Inside(point, obstacle)) return false;
+            return true;
+        }
+
+        static bool IsVisible(Vector3 from, Vector3 to, List<Rect2> obstacles)
+        {
+            foreach (var obstacle in obstacles)
+                if (Crosses(from, to, obstacle)) return false;
+            return true;
+        }
+
+        // A* over visible obstacle corners. Every segment is checked against the entire obstacle set.
+        static List<Vector3> FindPath(Vector3 from, Vector3 to, List<Rect2> obstacles, bool allowOccupiedGoal)
+        {
+            to.y = from.y;
+            // Event participants sometimes have a fixed seat or gathering spot shared with another actor.
+            if (!allowOccupiedGoal && !IsClear(to, obstacles)) return new List<Vector3> { from };
+            obstacles.RemoveAll(o => Inside(from, o) || (allowOccupiedGoal && Inside(to, o)));
+            if (IsVisible(from, to, obstacles)) return new List<Vector3> { from, to };
+
+            var nodes = new List<Vector3> { from, to };
+            const float pad = 0.07f;
+            foreach (var obstacle in obstacles)
             {
-                bool changed = false;
-                for (int i = 0; i < path.Count - 1 && !changed; i++)
-                {
-                    foreach (var o in obstacles)
-                    {
-                        if (!Crosses(path[i], path[i + 1], o)) continue;
-                        const float pad = 0.12f;
-                        var corners = new[]
-                        {
-                            new Vector3(o.minX - pad, from.y, o.minZ - pad), new Vector3(o.minX - pad, from.y, o.maxZ + pad),
-                            new Vector3(o.maxX + pad, from.y, o.minZ - pad), new Vector3(o.maxX + pad, from.y, o.maxZ + pad),
-                        };
-                        float best = float.MaxValue; Vector3 bestC = corners[0];
-                        foreach (var c in corners)
-                        {
-                            float len = Vector3.Distance(path[i], c) + Vector3.Distance(c, path[i + 1]);
-                            if (len < best) { best = len; bestC = c; }
-                        }
-                        path.Insert(i + 1, bestC);
-                        changed = true;
-                        break;
-                    }
-                }
-                if (!changed) break;
+                AddCorner(obstacle.minX - pad, obstacle.minZ - pad);
+                AddCorner(obstacle.minX - pad, obstacle.maxZ + pad);
+                AddCorner(obstacle.maxX + pad, obstacle.minZ - pad);
+                AddCorner(obstacle.maxX + pad, obstacle.maxZ + pad);
             }
+
+            void AddCorner(float x, float z)
+            {
+                var corner = new Vector3(x, from.y, z);
+                if (IsClear(corner, obstacles)) nodes.Add(corner);
+            }
+
+            var cost = new float[nodes.Count];
+            var remaining = new float[nodes.Count];
+            var previous = new int[nodes.Count];
+            var visited = new bool[nodes.Count];
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                cost[i] = float.PositiveInfinity;
+                remaining[i] = Vector3.Distance(nodes[i], to);
+            }
+            cost[0] = 0f;
+            while (true)
+            {
+                float best = float.PositiveInfinity;
+                int current = -1;
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    float estimate = cost[i] + remaining[i];
+                    if (visited[i] || estimate >= best) continue;
+                    best = estimate;
+                    current = i;
+                }
+                if (current < 0) return new List<Vector3> { from };
+                if (current == 1) break;
+
+                visited[current] = true;
+                for (int i = 1; i < nodes.Count; i++)
+                {
+                    if (visited[i]) continue;
+                    float candidate = cost[current] + Vector3.Distance(nodes[current], nodes[i]);
+                    if (candidate >= cost[i] || !IsVisible(nodes[current], nodes[i], obstacles)) continue;
+                    cost[i] = candidate;
+                    previous[i] = current;
+                }
+            }
+
+            var path = new List<Vector3>();
+            for (int i = 1; i != 0; i = previous[i]) path.Add(nodes[i]);
+            path.Add(from);
+            path.Reverse();
             return path;
         }
 

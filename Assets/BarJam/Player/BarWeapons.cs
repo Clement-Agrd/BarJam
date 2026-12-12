@@ -22,6 +22,7 @@ namespace BarJam
             public Transform muzzle;
             [Min(1f)] public float projectileSpeed;
             [Min(0.1f)] public float projectileScale;
+            [Range(0f, 90f)] public float aimFieldOfView;
         }
 
         public enum ShotResult { Miss, Alcohol, Error, Damaged }
@@ -32,8 +33,8 @@ namespace BarJam
         [SerializeField] private GameObject[] models = Array.Empty<GameObject>();
         [SerializeField] private Weapon[] weapons =
         {
-            new Weapon { name = "Pistolet", interval = 0.22f, spread = 1.65f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f, projectileScale = 1f },
-            new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f },
+            new Weapon { name = "Pistolet", interval = 0.22f, spread = 1.35f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f, projectileScale = 1f },
+            new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f, aimFieldOfView = 40f },
             new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f }
         };
 
@@ -96,6 +97,7 @@ namespace BarJam
         }
 
         private BarRunState run;
+        private float normalFieldOfView;
         private Vector3 modelRestPosition;
         private int weaponIndex;
         private float nextShot;
@@ -106,10 +108,14 @@ namespace BarJam
         public float SecondsSinceShot => Time.time - lastShot;
         public float SecondsSinceImpact => Time.time - lastImpact;
         public ShotResult LastShotResult { get; private set; }
+        public bool IsAiming { get; private set; }
+        internal float AimSensitivity => Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad * 0.5f) /
+            Mathf.Tan(normalFieldOfView * Mathf.Deg2Rad * 0.5f);
 
         private void Awake()
         {
             run = GetComponent<BarRunState>();
+            normalFieldOfView = view.fieldOfView;
             if (viewModel != null)
                 modelRestPosition = viewModel.localPosition;
 
@@ -133,6 +139,19 @@ namespace BarJam
                 if (models[i] != null)
                     models[i].SetActive(i == weaponIndex);
             }
+        }
+
+        internal void UpdateAim(bool held, float deltaTime)
+        {
+            float zoom = weapons[weaponIndex].aimFieldOfView;
+            IsAiming = held && zoom > 0f;
+            view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, IsAiming ? zoom : normalFieldOfView, 200f * deltaTime);
+        }
+
+        internal void ResetAim()
+        {
+            IsAiming = false;
+            if (normalFieldOfView > 0f) view.fieldOfView = normalFieldOfView;
         }
 
         public void TryFire(bool pressed, bool held)

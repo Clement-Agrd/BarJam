@@ -40,7 +40,7 @@ namespace BarJam.Characters
                 if (shotContest == null) yield break;
                 if (shotContestFirst) yield return RunContest();
                 var contestDelay = new WaitForSeconds(contestInterval);
-                while (CanContinue)
+                while (CanContinue && !shotContest.HasStarted)
                 {
                     yield return contestDelay;
                     if (CanContinue) yield return RunContest();
@@ -53,9 +53,9 @@ namespace BarJam.Characters
             {
                 yield return new WaitForSeconds(Random.Range(pause.x, pause.y));
                 if (!CanContinue) yield break;
-                if (barrelEvent != null && (shotContest == null || Random.value < barrelShare))
+                if (barrelEvent != null && (shotContest == null || shotContest.HasStarted || Random.value < barrelShare))
                     yield return barrelEvent.Run(Random.value < waterBarrelShare ? BarrelEvent.Kind.Water : BarrelEvent.Kind.Beer);
-                else if (shotContest != null)
+                else if (shotContest != null && !shotContest.HasStarted)
                     yield return shotContest.RunEvent();
             }
         }
@@ -75,6 +75,7 @@ namespace BarJam.Characters
 
         private IEnumerator RunContest()
         {
+            if (shotContest.HasStarted) yield break;
             contestRunning = true;
             yield return shotContest.RunEvent();
             contestRunning = false;

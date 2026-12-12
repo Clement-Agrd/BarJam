@@ -30,6 +30,7 @@ namespace BarJam
             }
 
             weapon.text = weapons.WeaponName;
+            crosshair.text = weapons.IsAiming ? "┼" : "+";
             crosshair.color = weapons.SecondsSinceImpact > 0.18f ? Color.white : weapons.LastShotResult switch
             {
                 BarWeapons.ShotResult.Alcohol => new Color(0.47f, 1f, 0.49f),
