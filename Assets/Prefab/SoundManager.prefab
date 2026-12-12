@@ -50,6 +50,11 @@ MonoBehaviour:
       _entity: {fileID: 11400000, guid: 7038b2fad7833344f991074f0300bcf8, type: 2}
       ID: 0
       <DebugObject>k__BackingField: {fileID: 1082981732132405367}
+  - musicName: Theme1
+    sound:
+      _entity: {fileID: 11400000, guid: 629ec772919dbe349ba58af0f23c222c, type: 2}
+      ID: 0
+      <DebugObject>k__BackingField: {fileID: 1082981732132405367}
   sfx:
   - soundName: Gun
     sound:
