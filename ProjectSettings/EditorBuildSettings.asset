@@ -17,5 +17,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/BarJam_Salle.unity
     guid: 3df393f9251000a499a6cf22d568c524
+  - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 955ef0fc149123c449daf80e29f365c3
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
