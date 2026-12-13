@@ -1,3 +1,4 @@
+using BarJam;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -5,6 +6,7 @@ using UnityEngine.SceneManagement;
 public class Menu : MonoBehaviour
 {
     [SerializeField] private GameObject pauseMenu;
+    [SerializeField] private BarPlayerController playerController;
 
     private bool isPaused;
 
@@ -18,6 +20,7 @@ public class Menu : MonoBehaviour
     {
         if (Keyboard.current.escapeKey.wasPressedThisFrame)
         {
+            playerController.enabled = false;
             TogglePause();
         }
     }
@@ -42,6 +45,7 @@ public class Menu : MonoBehaviour
         isPaused = false;
         Time.timeScale = 1f;
         pauseMenu.SetActive(false);
+        playerController.enabled = true;
     }
 
     public void Restart()

@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using Ami.BroAudio;
+using UnityEngine.SceneManagement;
 
 public class SoundManager : MonoBehaviour
 {
@@ -37,13 +38,16 @@ public class SoundManager : MonoBehaviour
 
     void Start()
     {
-        if (gameplayMusic == null) return;
+        string sceneName = SceneManager.GetActiveScene().name;
 
-        var source = gameObject.AddComponent<AudioSource>();
-        source.clip = gameplayMusic;
-        source.loop = true;
-        source.volume = gameplayMusicVolume;
-        source.Play();
+        if (sceneName == "MainMenu")
+        {
+            PlayMusic("MainMenuTheme");
+        }
+        else if (sceneName == "BarJam_Salle")
+        {
+            PlayMusic("Theme1");
+        }
     }
 
     void OnDestroy()

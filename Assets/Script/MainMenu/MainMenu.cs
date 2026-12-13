@@ -5,6 +5,8 @@ using UnityEngine.SceneManagement;
 public class MainMenu : MonoBehaviour
 {
     [SerializeField] private AudioClip playClick;
+    [SerializeField] private GameObject mainMenu;
+    [SerializeField] private GameObject howToPlay;
     private bool loading;
 
     public void Play()
@@ -24,6 +26,17 @@ public class MainMenu : MonoBehaviour
             yield return new WaitForSecondsRealtime(Mathf.Min(playClick.length, 0.25f));
         }
         yield return SceneManager.LoadSceneAsync("BarJam_Salle");
+    }
+
+    public void HowToPlay()
+    {
+        howToPlay.SetActive(true);
+        mainMenu.SetActive(false);
+    }
+
+    public void QuitHowToPlay()
+    {
+        mainMenu.SetActive(true);
     }
 
     public void Quit()
