@@ -26,6 +26,7 @@ namespace BarJam.Characters
         [HideInInspector] public BonusManager manager;
         [HideInInspector] public Rect zone;
         [HideInInspector] public float lifetime = 35f;
+        [HideInInspector] public Transform[] tourPoints;
 
         private WaiterServing serving;
         private Transform leftHand, rightHand;
@@ -42,7 +43,7 @@ namespace BarJam.Characters
             shakers = new Transform[shakerCount];
             for (int i = 0; i < shakerCount; i++)
             {
-                var s = Instantiate(shakerPrefab);
+                var s = Instantiate(shakerPrefab, transform.position + Vector3.up * 2f, transform.rotation);
                 s.transform.localScale *= shakerScale;
                 foreach (var c in s.GetComponentsInChildren<Collider>()) Destroy(c);
                 // a generous hitbox around the shaker
@@ -54,10 +55,28 @@ namespace BarJam.Characters
                 shakers[i] = s.transform;
             }
             phase = Random.value;
-            StartCoroutine(Stroll());
+            StartCoroutine(tourPoints != null && tourPoints.Length > 0 ? TourRoom() : Stroll());
         }
 
         // ------------------------------------------------------------------ walking around
+
+        private IEnumerator TourRoom()
+        {
+            yield return null;
+            float end = Time.time + lifetime;
+            bool CanTour() => !shot && Time.time < end;
+
+            yield return serving.EnterRoom(CanTour);
+            foreach (var point in tourPoints)
+            {
+                if (!CanTour()) break;
+                if (point != null) yield return serving.WalkTo(point.position, CanTour);
+            }
+
+            if (shot) yield break;
+            yield return serving.ReturnToDoor();
+            if (!shot) Destroy(gameObject);
+        }
 
         private IEnumerator Stroll()
         {
