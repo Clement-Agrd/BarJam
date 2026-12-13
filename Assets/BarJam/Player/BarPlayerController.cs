@@ -8,6 +8,10 @@ namespace BarJam
     [RequireComponent(typeof(CharacterController), typeof(BarWeapons), typeof(BarRunState))]
     public sealed class BarPlayerController : MonoBehaviour
     {
+        private const float MaxMovementFrame = 0.1f;
+        private const float MaxMovementStep = 1f / 30f;
+        private const float MaxFallSpeed = 35f;
+
         [SerializeField] private InputActionAsset input;
         [SerializeField] private Camera view;
 
@@ -132,7 +136,9 @@ namespace BarJam
 
             weapons.UpdateAim(aim.IsPressed(), deltaTime);
             RotateView(deltaTime);
-            Move(deltaTime / Mathf.Max(0.2f, Time.timeScale));   // the player keeps his normal speed during the slow motion
+            // Use the real frame duration so a change of time scale mid-frame cannot change the player's speed.
+            if (Time.timeScale > 0f)
+                Move(Time.unscaledDeltaTime);
             weapons.TryFire(fire.WasPressedThisFrame(), fire.IsPressed());
         }
 
@@ -148,6 +154,9 @@ namespace BarJam
 
         private void Move(float deltaTime)
         {
+            if (!float.IsFinite(deltaTime) || deltaTime <= 0f)
+                return;
+
             Vector2 inputDirection = move.ReadValue<Vector2>();
             Vector3 direction = Vector3.ClampMagnitude(transform.right * inputDirection.x + transform.forward * inputDirection.y, 1f);
             if (slideDistance <= 0f && slide.WasPressedThisFrame())
@@ -159,10 +168,21 @@ namespace BarJam
                 TryStartTableSlide(approach);
             }
 
+            float remaining = Mathf.Min(deltaTime, MaxMovementFrame);
+            while (remaining > 0f)
+            {
+                float step = Mathf.Min(remaining, MaxMovementStep);
+                MoveStep(direction, step);
+                remaining -= step;
+            }
+        }
+
+        private void MoveStep(Vector3 direction, float deltaTime)
+        {
             if (slideDistance > 0f)
             {
                 float step = Mathf.Min(slideDistance, slideSpeed * deltaTime);
-                CollisionFlags collision = motor.Move(slideDirection * step);
+                CollisionFlags collision = MoveMotor(slideDirection * step);
                 slideDistance = (collision & CollisionFlags.Sides) != 0 ? 0f : slideDistance - step;
                 return;
             }
@@ -171,8 +191,31 @@ namespace BarJam
             float speed = motor.height < standingHeight ? walkSpeed * 0.65f : sprint.IsPressed() ? sprintSpeed : walkSpeed;
             if (motor.isGrounded)
                 verticalSpeed = -2f;
-            verticalSpeed -= gravity * deltaTime;
-            motor.Move((direction * speed + Vector3.up * verticalSpeed) * deltaTime);
+            verticalSpeed = Mathf.Max(-MaxFallSpeed, verticalSpeed - gravity * deltaTime);
+            MoveMotor((direction * speed + Vector3.up * verticalSpeed) * deltaTime);
+        }
+
+        private CollisionFlags MoveMotor(Vector3 displacement)
+        {
+            if (!float.IsFinite(displacement.sqrMagnitude))
+            {
+                verticalSpeed = 0f;
+                slideDistance = 0f;
+                return CollisionFlags.Sides;
+            }
+
+            Vector3 previousPosition = transform.position;
+            CollisionFlags flags = motor.Move(displacement);
+            if (float.IsFinite(motor.velocity.sqrMagnitude) && (transform.position - previousPosition).sqrMagnitude <= 16f)
+                return flags;
+
+            // Recreate the native controller at its last position if the physics move corrupts its pose.
+            motor.enabled = false;
+            transform.position = previousPosition;
+            motor.enabled = true;
+            verticalSpeed = 0f;
+            slideDistance = 0f;
+            return CollisionFlags.Sides;
         }
 
         private void TryStartTableSlide(Vector3 approach)
@@ -217,10 +260,10 @@ namespace BarJam
                 return;
 
             SetHeight(lowHeight);
-            motor.Move(Vector3.up * rise);
+            MoveMotor(Vector3.up * rise);
             if (transform.position.y < feet.y + rise - 0.02f)
             {
-                motor.Move(Vector3.up * (feet.y - transform.position.y));
+                MoveMotor(Vector3.up * (feet.y - transform.position.y));
                 return;
             }
 
