@@ -282,7 +282,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Commandes
+  m_text: Controls
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: efc1f36fcae5f4546ba822529c9d69f3, type: 2}
   m_sharedMaterial: {fileID: -2623803891917091148, guid: efc1f36fcae5f4546ba822529c9d69f3, type: 2}
@@ -999,7 +999,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Se d\xE9placer\nCourir\nGlisser\nTirer / Servir\nViser / Repousser\nChanger d\u2019arme\nReprendre"
+  m_text: "Move\nRun\nSlide\nShoot / Serve\nAim / Shove\nSwitch weapon\nResume"
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: efc1f36fcae5f4546ba822529c9d69f3, type: 2}
   m_sharedMaterial: {fileID: -2623803891917091148, guid: efc1f36fcae5f4546ba822529c9d69f3, type: 2}
@@ -1138,7 +1138,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "ZQSD\nMaj\nEspace\nClic gauche\nClic droit\nMolette\n\xC9chap"
+  m_text: "ZQSD\nShift\nSpace\nLeft click\nRight click\nWheel\nEsc"
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: efc1f36fcae5f4546ba822529c9d69f3, type: 2}
   m_sharedMaterial: {fileID: -2623803891917091148, guid: efc1f36fcae5f4546ba822529c9d69f3, type: 2}

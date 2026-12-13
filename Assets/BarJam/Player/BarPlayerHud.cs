@@ -61,8 +61,8 @@ namespace BarJam
                 displayedStreak = run.Streak;
                 displayedMultiplier = run.Multiplier;
                 score.text = $"<size=27>{run.Score:N0}</size> <size=14>pts</size>\n" +
-                    $"<size=15>Série {run.Streak}   <color=#9EE9FF>×{run.Multiplier}</color></size>";
-                finalScore.text = $"Score final  {run.Score:N0}";
+                    $"<size=15>Streak {run.Streak}   <color=#9EE9FF>×{run.Multiplier}</color></size>";
+                finalScore.text = $"Final score  {run.Score:N0}";
             }
             if (scoreGain.enabled)
                 AnimateScore(Time.unscaledDeltaTime);

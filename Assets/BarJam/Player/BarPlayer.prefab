@@ -240,7 +240,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Pistolet
+  m_Text: Pistol
 --- !u!114 &2523257972252519653
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1110,7 +1110,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 0.95
-  m_Text: "0 pts    \xD71    S\xE9rie 0"
+  m_Text: "0 pts    \xD71    Streak 0"
 --- !u!114 &5929768485459102373
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1391,7 +1391,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Un client boit
+  m_Text: A viking is drinking!
 --- !u!114 &6374681293516649301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2006,7 +2006,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Score final  0
+  m_Text: Final score  0
 --- !u!114 &4827606774236314340
 MonoBehaviour:
   m_ObjectHideFlags: 0

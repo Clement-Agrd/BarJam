@@ -15,11 +15,11 @@ namespace BarJam
         [SerializeField] private InputActionAsset input;
         [SerializeField] private Camera view;
 
-        [Header("Visée")]
+        [Header("Aiming")]
         [SerializeField, Min(0.01f)] private float mouseSensitivity = 0.12f;
         [SerializeField, Min(1f)] private float stickTurnSpeed = 180f;
 
-        [Header("Déplacement")]
+        [Header("Movement")]
         [SerializeField, Min(0f)] private float walkSpeed = 5.7f;
         [SerializeField, Min(0f)] private float sprintSpeed = 8.5f;
         [SerializeField, Min(0.01f)] private float gravity = 22f;

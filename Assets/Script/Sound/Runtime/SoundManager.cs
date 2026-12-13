@@ -61,7 +61,7 @@ public class SoundManager : MonoBehaviour
 
         if (music == null)
         {
-            Debug.LogWarning($"Musique introuvable : {musicName}");
+            Debug.LogWarning($"Music not found : {musicName}");
             return;
         }
 
@@ -77,7 +77,7 @@ public class SoundManager : MonoBehaviour
         
         if (sound == null)
         {
-            Debug.LogWarning($"Effet sonore introuvable : {soundName}");
+            Debug.LogWarning($"Sound effect not found : {soundName}");
             return;
         }
         

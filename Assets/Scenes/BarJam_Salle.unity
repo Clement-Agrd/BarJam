@@ -46523,19 +46523,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1415284066064954076, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1415284066064954076, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchorMin.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1415284066064954076, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 185.95
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1415284066064954076, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -115.92667
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1496639666705442198, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_SizeDelta.y
@@ -46554,6 +46554,22 @@ PrefabInstance:
       value: -1183493901
       objectReference: {fileID: 0}
     - target: {fileID: 3070228219397203732, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
+      propertyPath: m_text
+      value: 'ZQSD
+
+        Shift
+
+        Space
+
+        Left click
+
+        Right click
+
+        Wheel
+
+        Esc'
+      objectReference: {fileID: 0}
+    - target: {fileID: 3070228219397203732, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_fontColor32.rgba
       value: 4287747327
       objectReference: {fileID: 0}
@@ -46563,7 +46579,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4556185269198595517, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_text
-      value: "Se d\xE9placer\nCourir\nGlisser\nTirer \nViser\nChanger d\u2019arme\nReprendre"
+      value: 'Move
+
+        Run
+
+        Slide
+
+        Shoot / Serve
+
+        Aim / Shove
+
+        Switch weapon
+
+        Resume'
       objectReference: {fileID: 0}
     - target: {fileID: 4556185269198595517, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_fontColor32.rgba
@@ -46599,19 +46627,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6083075378853004304, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6083075378853004304, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchorMin.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6083075378853004304, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 185.95
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6083075378853004304, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -227.85
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6385974467372754885, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_LocalScale.x
@@ -46631,19 +46659,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6545364160621016694, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6545364160621016694, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchorMin.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6545364160621016694, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 185.95
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6545364160621016694, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -339.77332
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6554775440609756934, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_Sprite

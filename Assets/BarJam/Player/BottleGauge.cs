@@ -56,7 +56,7 @@ namespace BarJam
             liquid.useSpriteMesh = false;
             surface = liquid.gameObject.AddComponent<BottleLiquidSurface>();
 
-            var spray = new GameObject("Éclaboussures", typeof(RectTransform), typeof(CanvasRenderer), typeof(BottleSplash));
+            var spray = new GameObject("Splash", typeof(RectTransform), typeof(CanvasRenderer), typeof(BottleSplash));
             spray.layer = visual.gameObject.layer;
             var sprayRect = (RectTransform)spray.transform;
             sprayRect.SetParent(visual, false);

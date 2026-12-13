@@ -17877,7 +17877,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: STAND DE TIR
+  m_text: SHOOTING RANGE
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: efc1f36fcae5f4546ba822529c9d69f3, type: 2}
   m_sharedMaterial: {fileID: -2623803891917091148, guid: efc1f36fcae5f4546ba822529c9d69f3, type: 2}

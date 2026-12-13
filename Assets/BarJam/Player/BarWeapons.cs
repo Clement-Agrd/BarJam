@@ -45,13 +45,13 @@ namespace BarJam
             new Weapon { name = "Shotgun", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f, damageProfile = DamageProfile.Shotgun }
         };
 
-        [Header("Dégâts du fusil à pompe")]
-        [Tooltip("Demi-angle du cône de dégâts en degrés. La dispersion visuelle se règle dans Weapons.")]
+        [Header("Shotgun damage")]
+        [Tooltip("Half-angle of the damage cone in degrees. The visual spread is set in Weapons.")]
         [SerializeField, Range(0.5f, 60f)] private float shotgunDamageHalfAngle = 5f;
         [SerializeField, Min(0.1f)] private float shotgunDamageRange = 10f;
-        [Tooltip("Distance maximale entre la caméra et la surface touchée pour casser un tonneau intact en un tir.")]
+        [Tooltip("Maximum distance between the camera and the surface hit for an intact barrel to break in one shot.")]
         [SerializeField, Min(0f)] private float shotgunPointBlankDistance = 1.15f;
-        [Tooltip("Multiplicateur des dégâts sur les tonneaux au bout du cône.")]
+        [Tooltip("Damage multiplier on barrels at the edge of the cone.")]
         [SerializeField, Range(0.1f, 1f)] private float shotgunFarDamageScale = 0.5f;
 
         internal sealed class Shot
