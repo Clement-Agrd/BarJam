@@ -19,17 +19,19 @@ public class ButtonHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         transform.localScale = Vector3.Lerp(
             transform.localScale,
             targetScale,
-            Time.deltaTime * transitionSpeed
+            Time.unscaledDeltaTime * transitionSpeed
         );
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        Debug.Log("Souris entrée sur : " + gameObject.name);
         targetScale = initialScale * hoverScale;
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
+        Debug.Log("Souris sortie de : " + gameObject.name);
         targetScale = initialScale;
     }
 }
