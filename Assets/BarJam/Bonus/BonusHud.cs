@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace BarJam
 {
-    /// <summary>Shows the bonus announcement (big text in the middle) and the list of the active bonuses.</summary>
+    /// <summary>Shows the bonus announcement and the list of active bonuses beside the score.</summary>
     public sealed class BonusHud : MonoBehaviour
     {
         [SerializeField] private Text announcement;
@@ -33,7 +33,7 @@ namespace BarJam
             if (t >= 1f) { announcement.gameObject.SetActive(false); return; }
 
             // quick pop, hold, then fade
-            float pop = Mathf.Lerp(1.6f, 1f, Mathf.Clamp01(t / 0.12f));
+            float pop = Mathf.Lerp(1.22f, 1f, Mathf.Clamp01(t / 0.12f));
             announcement.rectTransform.localScale = Vector3.one * pop;
             Color c = announcement.color; c.a = t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f;
             announcement.color = c;

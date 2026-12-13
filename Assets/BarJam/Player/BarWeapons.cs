@@ -59,18 +59,20 @@ namespace BarJam
             private readonly BarWeapons owner;
             private readonly int weaponIndex;
             private readonly int projectileCount;
+            private readonly bool preserveStreakOnMiss;
             private readonly Dictionary<BarTarget, float> targets = new();
             private int remainingProjectiles;
             private int pelletHits;
 
             public bool IsActive => owner != null && !owner.run.IsGameOver;
 
-            public Shot(BarWeapons owner, int weaponIndex, int projectiles)
+            public Shot(BarWeapons owner, int weaponIndex, int projectiles, bool preserveStreakOnMiss)
             {
                 this.owner = owner;
                 this.weaponIndex = weaponIndex;
                 projectileCount = projectiles;
                 remainingProjectiles = projectiles;
+                this.preserveStreakOnMiss = preserveStreakOnMiss;
             }
 
             public void Resolve(Collider hit)
@@ -125,7 +127,7 @@ namespace BarJam
                     }
                 }
 
-                owner.ResolveShot(alcohol, water, customers, targets.Count > 0);
+                owner.ResolveShot(alcohol, water, customers, targets.Count > 0, preserveStreakOnMiss);
             }
         }
 
@@ -136,6 +138,7 @@ namespace BarJam
         private float nextShot;
         private float lastShot = float.NegativeInfinity;
         private float lastImpact = float.NegativeInfinity;
+        private readonly RaycastHit[] minigunHits = new RaycastHit[16];
 
         public string WeaponName => string.IsNullOrEmpty(NameOverride) ? weapons[weaponIndex].name : NameOverride;
 
@@ -145,8 +148,9 @@ namespace BarJam
         public bool Locked;
         public GameObject ViewModelRoot => viewModel != null ? viewModel.gameObject : null;
         public GameObject PistolModel => models.Length > 0 ? models[0] : null;
-        public float SecondsSinceShot => Time.time - lastShot;
-        public float SecondsSinceImpact => Time.time - lastImpact;
+        public string WeaponName => weapons[weaponIndex].name;
+        public float SecondsSinceShot => Time.unscaledTime - lastShot;
+        public float SecondsSinceImpact => Time.unscaledTime - lastImpact;
         public ShotResult LastShotResult { get; private set; }
         public bool IsAiming { get; private set; }
         public Camera View => view;
@@ -165,7 +169,7 @@ namespace BarJam
 
         private void LateUpdate()
         {
-            if (viewModel == null)
+            if (viewModel == null || Time.timeScale <= 0f)
                 return;
 
             float kick = 1f - Mathf.Clamp01(SecondsSinceShot / 0.16f);
@@ -233,14 +237,14 @@ namespace BarJam
             var barrels = models[weaponIndex].transform.Find("Minigun_canon");
             if (barrels == null) return;
             float target = SecondsSinceShot < 0.2f ? 1500f : 0f;
-            barrelSpin = Mathf.MoveTowards(barrelSpin, target, 3200f * Time.deltaTime);
+            barrelSpin = Mathf.MoveTowards(barrelSpin, target, 3200f * Time.unscaledDeltaTime);
             // the barrels turn around their own long axis, through the centre of the mesh
             var filter = barrels.GetComponent<MeshFilter>();
             if (filter == null || filter.sharedMesh == null) return;
             Bounds bounds = filter.sharedMesh.bounds;
             Vector3 size = bounds.size;
             Vector3 localAxis = size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;
-            barrels.RotateAround(barrels.TransformPoint(bounds.center), barrels.TransformDirection(localAxis), barrelSpin * Time.deltaTime);
+            barrels.RotateAround(barrels.TransformPoint(bounds.center), barrels.TransformDirection(localAxis), barrelSpin * Time.unscaledDeltaTime);
         }
 
         internal void UpdateAim(bool held, float deltaTime)
@@ -261,12 +265,13 @@ namespace BarJam
         {
             if (FireOverride != null) { FireOverride(pressed, held); return; }
             Weapon weapon = weapons[weaponIndex];
-            if (run.IsGameOver || Time.time < nextShot || !(pressed || (held && weapon.repeatWhileHeld)))
+            float now = Time.unscaledTime;
+            if (run.IsGameOver || Time.timeScale <= 0f || now < nextShot || !(pressed || (held && weapon.repeatWhileHeld)))
                 return;
 
             Physics.SyncTransforms();      // moving targets (juggled shakers) must be where the player sees them
-            nextShot = Time.time + weapon.interval;
-            lastShot = Time.time;
+            nextShot = now + weapon.interval;
+            lastShot = now;
             Transform aim = view.transform;
             float spread = Mathf.Tan(weapon.spread * Mathf.Deg2Rad);
             int projectileCount = Mathf.Max(1, weapon.projectiles);
@@ -274,13 +279,13 @@ namespace BarJam
             Vector3 direction = aim.rotation * new Vector3(aimOffset.x, aimOffset.y, 1f).normalized;
             Vector3 origin = aim.position;
             Vector3 scanDirection = direction;              // straight from the camera, before the muzzle correction
-            if (weapon.projectilePrefab != null)
+            if (weapon.projectilePrefab != null && !weapon.bonusOnly)
                 AimFromMuzzle(weapon, aim, ref origin, ref direction);
 
             int damageIndex = weapon.damageProfile == DamageProfile.FromSlot ? weaponIndex : (int)weapon.damageProfile - 1;
             bool useConeDamage = damageIndex == (int)DamageProfile.Shotgun - 1;
             bool hitscan = weapon.aimFieldOfView > 0f;      // zoom weapon = hit scan
-            var shot = new Shot(this, damageIndex, projectileCount);
+            var shot = new Shot(this, damageIndex, projectileCount, weapon.bonusOnly);
             if (useConeDamage) shot.ResolveCone(aim.position, aim.forward);
 
             Quaternion cone = Quaternion.LookRotation(direction, aim.up);
@@ -294,7 +299,9 @@ namespace BarJam
                     pelletDirection = cone * new Vector3(Mathf.Cos(angle) * spread, Mathf.Sin(angle) * spread, 1f).normalized;
                 }
 
-                if (hitscan)
+                if (weapon.bonusOnly)
+                    FireMinigunRound(weapon, shot, aim, pelletDirection);
+                else if (hitscan)
                 {
                     // instant hit from the camera (the sniper): no travel time
                     shot.Resolve(Physics.Raycast(aim.position, i == 0 ? scanDirection : pelletDirection, out RaycastHit scanHit, weapon.range, hitLayers,
@@ -312,6 +319,71 @@ namespace BarJam
                 SoundManager.Instance.PlaySFX(projectileCount > 1 ? "Shotgun" : "Gun",
                     pitch: weapon.aimFieldOfView > 0f ? 0.78f : 1f, volume: 0.55f);
         }
+
+        private void FireMinigunRound(Weapon weapon, Shot shot, Transform aim, Vector3 direction)
+        {
+            bool hitTarget = TryFindMinigunHit(aim.position, direction, weapon.range, out RaycastHit hit);
+            if (weapon.projectilePrefab != null)
+            {
+                float distance = hitTarget ? hit.distance : weapon.range;
+                Vector3 end = aim.position + direction * distance;
+                Vector3 start = aim.position;
+                if (weapon.muzzle != null)
+                {
+                    Vector3 toMuzzle = weapon.muzzle.position - start;
+                    if (Vector3.Dot(toMuzzle, direction) < distance &&
+                        !TryFindMinigunHit(start, toMuzzle.normalized, toMuzzle.magnitude, out _))
+                        start = weapon.muzzle.position;
+                }
+
+                Vector3 travel = end - start;
+                float length = travel.magnitude;
+                if (length > 0.01f)
+                {
+                    Vector3 forward = travel / length;
+                    // The viewmodel muzzle can sit off the aiming ray. Clip its tracer against intervening scenery.
+                    if (TryFindMinigunHit(start, forward, length, out RaycastHit obstruction))
+                        length = obstruction.distance;
+                    if (length > 0.01f)
+                        CreateProjectile(weapon, start, forward).LaunchTracer(weapon.projectileSpeed, length);
+                }
+            }
+
+            shot.Resolve(hitTarget ? hit.collider : null);
+        }
+
+        private bool TryFindMinigunHit(Vector3 origin, Vector3 direction, float range, out RaycastHit nearest)
+        {
+            if (!Physics.Raycast(origin, direction, out nearest, range, hitLayers, QueryTriggerInteraction.Ignore))
+                return false;
+            if (!MinigunPassesThrough(nearest.collider))
+                return true;
+
+            int count = Physics.RaycastNonAlloc(origin, direction, minigunHits, range, hitLayers, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = minigunHits;
+            if (count == hits.Length)
+            {
+                hits = Physics.RaycastAll(origin, direction, range, hitLayers, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+
+            nearest = default;
+            float distance = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = hits[i];
+                if (hit.distance >= distance || MinigunPassesThrough(hit.collider))
+                    continue;
+
+                distance = hit.distance;
+                nearest = hit;
+            }
+            return nearest.collider != null;
+        }
+
+        private static bool MinigunPassesThrough(Collider collider) =>
+            collider.GetComponentInParent<BarTarget>() is BarTarget target &&
+            target.Kind is not (BarTarget.TargetKind.Alcohol or BarTarget.TargetKind.Soda);
 
         private void FindConeTargets(Vector3 origin, Vector3 direction, Dictionary<BarTarget, float> targets)
         {
@@ -380,6 +452,8 @@ namespace BarJam
             if (weapon.casingModel == null) return;
 
             Vector3 from = aim.TransformPoint(new Vector3(0.26f, -0.22f, 0.65f));
+            if (weapon.bonusOnly && weapon.muzzle != null)
+                from = weapon.muzzle.position + aim.right * 0.04f - aim.up * 0.08f - aim.forward * 0.28f;
             var casing = Instantiate(weapon.casingModel, from, aim.rotation);
             if (casing.scene != gameObject.scene)
                 SceneManager.MoveGameObjectToScene(casing, gameObject.scene);
@@ -390,14 +464,17 @@ namespace BarJam
 
         private static IEnumerator FlyCasing(Transform casing, Vector3 velocity)
         {
-            while (casing != null)
+            for (float elapsed = 0f; casing != null && elapsed < 1f;)
             {
-                float step = Time.deltaTime;
+                float step = Time.timeScale > 0f ? Time.unscaledDeltaTime : 0f;
+                elapsed += step;
                 velocity += Physics.gravity * step;
                 casing.position += velocity * step;
                 casing.Rotate(new Vector3(460f, 320f, 260f) * step);
                 yield return null;
             }
+            if (casing != null)
+                Destroy(casing.gameObject);
         }
 
         private void AimFromMuzzle(Weapon weapon, Transform aim, ref Vector3 origin, ref Vector3 direction)
@@ -419,18 +496,24 @@ namespace BarJam
             direction = (destination - muzzle).normalized;
         }
 
-        private void LaunchProjectile(Weapon weapon, Shot shot, Vector3 origin, Vector3 direction, bool visualOnly)
+        private BarProjectile CreateProjectile(Weapon weapon, Vector3 origin, Vector3 direction)
         {
             BarProjectile projectile = Instantiate(weapon.projectilePrefab, origin, Quaternion.LookRotation(direction));
             if (projectile.gameObject.scene != gameObject.scene)
                 SceneManager.MoveGameObjectToScene(projectile.gameObject, gameObject.scene);
             projectile.transform.localScale *= weapon.projectileScale > 0f ? weapon.projectileScale : 1f;
-            projectile.Launch(shot, hitLayers, Mathf.Max(1f, weapon.projectileSpeed), weapon.range, visualOnly);
+            return projectile;
         }
 
-        private void ResolveShot(int alcohol, int water, int customers, bool hitTarget)
+        private void LaunchProjectile(Weapon weapon, Shot shot, Vector3 origin, Vector3 direction, bool visualOnly)
         {
-            lastImpact = Time.time;
+            CreateProjectile(weapon, origin, direction)
+                .Launch(shot, hitLayers, Mathf.Max(1f, weapon.projectileSpeed), weapon.range, visualOnly);
+        }
+
+        private void ResolveShot(int alcohol, int water, int customers, bool hitTarget, bool preserveStreakOnMiss)
+        {
+            lastImpact = Time.unscaledTime;
             if (hitTarget && alcohol == 0 && water == 0 && customers == 0)
             {
                 LastShotResult = ShotResult.Damaged;
@@ -438,7 +521,8 @@ namespace BarJam
             }
 
             LastShotResult = water > 0 || customers > 0 ? ShotResult.Error : alcohol > 0 ? ShotResult.Alcohol : ShotResult.Miss;
-            run.ResolveShot(alcohol, water, customers);
+            if (!preserveStreakOnMiss || LastShotResult != ShotResult.Miss)
+                run.ResolveShot(alcohol, water, customers);
         }
     }
 }
