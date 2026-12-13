@@ -32,6 +32,7 @@ namespace BarJam.Characters
         private Transform[] shakers;
         private float phase;
         private bool shot;
+        private bool fleeing;
 
         private void Start()
         {
@@ -44,6 +45,12 @@ namespace BarJam.Characters
                 var s = Instantiate(shakerPrefab);
                 s.transform.localScale *= shakerScale;
                 foreach (var c in s.GetComponentsInChildren<Collider>()) Destroy(c);
+                // a generous hitbox around the shaker
+                var box = s.AddComponent<BoxCollider>();
+                var meshBounds = s.GetComponent<MeshFilter>().sharedMesh.bounds;
+                box.center = meshBounds.center; box.size = meshBounds.size * 1.7f;
+                s.AddComponent<BarTarget>().Configure(BarTarget.TargetKind.Bonus);
+                s.AddComponent<BonusShaker>().owner = this;
                 shakers[i] = s.transform;
             }
             phase = Random.value;
@@ -140,13 +147,43 @@ namespace BarJam.Characters
 
         // ------------------------------------------------------------------ shot
 
-        public void OnShot()
+        /// <summary>A shaker was hit: the bonus drops.</summary>
+        public void ShakerHit()
         {
             if (shot) return;
             shot = true;
             StopAllCoroutines();
             if (manager != null) manager.Award(transform.position);
             StartCoroutine(Vanish());
+        }
+
+        /// <summary>The waiter himself was hit (the shot missed the shakers): he runs away and disappears.</summary>
+        public void OnShot()
+        {
+            if (shot || fleeing) return;
+            fleeing = true;
+            StopAllCoroutines();
+            StartCoroutine(Flee());
+        }
+
+        private IEnumerator Flee()
+        {
+            if (manager != null) manager.Say("IL S'ENFUIT !", new Color(1f, 0.5f, 0.4f));
+            var player = FindAnyObjectByType<BarPlayerController>();
+            Vector3 away = player != null ? transform.position - player.transform.position : -transform.forward;
+            away.y = 0f;
+            away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.right;
+
+            // runs for a moment, then vanishes
+            float previousSpeed = serving.walkSpeed;
+            serving.walkSpeed = 4.2f;
+            float end = Time.time + 2.2f;
+            Vector3 target = new Vector3(
+                Mathf.Clamp(transform.position.x + away.x * 8f, zone.xMin - 2f, zone.xMax + 2f), transform.position.y,
+                Mathf.Clamp(transform.position.z + away.z * 8f, zone.yMin - 2f, zone.yMax + 2f));
+            yield return serving.WalkTo(target, () => !shot && Time.time < end);
+            serving.walkSpeed = previousSpeed;
+            if (!shot) yield return Leave();
         }
 
         private IEnumerator Vanish()

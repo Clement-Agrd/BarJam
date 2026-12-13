@@ -15,6 +15,9 @@ namespace BarJam
 
         public TargetKind Kind => kind;
 
+        /// <summary>Sets the kind of a target created from code.</summary>
+        public void Configure(TargetKind newKind) => kind = newKind;
+
         /// <summary>0 = intact, 1 = broken.</summary>
         public float Damage { get; private set; }
 

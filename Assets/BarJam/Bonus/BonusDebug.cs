@@ -5,7 +5,8 @@ namespace BarJam
 {
     /// <summary>
     /// Test keys for the bonuses (Editor and development builds only):
-    /// F1 bonus waiter, F2 bomb, F3 slow motion, F4 score x2, F5 minigun, F6 shoot the bonus waiter.
+    /// F1 bonus waiter, F2 bomb, F3 slow motion, F4 score x2, F5 minigun,
+    /// F6 hit a shaker (bonus), F7 hit the waiter himself (he runs away).
     /// </summary>
     public sealed class BonusDebug : MonoBehaviour
     {
@@ -15,7 +16,7 @@ namespace BarJam
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private void Start()
         {
-            Debug.Log("Bonus test keys: F1 bonus waiter | F2 bomb | F3 slow motion | F4 score x2 | F5 minigun | F6 shoot the bonus waiter");
+            Debug.Log("Bonus test keys: F1 bonus waiter | F2 bomb | F3 slow motion | F4 score x2 | F5 minigun | F6 hit a shaker (bonus) | F7 hit the waiter (he runs away)");
         }
 
         private void Update()
@@ -29,6 +30,11 @@ namespace BarJam
             if (keys.f4Key.wasPressedThisFrame) manager.DropAhead(BonusManager.Kind.ScoreBoost);
             if (keys.f5Key.wasPressedThisFrame) manager.DropAhead(BonusManager.Kind.Minigun);
             if (keys.f6Key.wasPressedThisFrame)
+            {
+                var shaker = FindAnyObjectByType<BarJam.Characters.BonusShaker>();
+                if (shaker != null) shaker.GetComponent<BarTarget>().Hit();
+            }
+            if (keys.f7Key.wasPressedThisFrame)
             {
                 var waiter = FindAnyObjectByType<BarJam.Characters.BonusWaiter>();
                 if (waiter != null) waiter.GetComponent<BarTarget>().Hit();

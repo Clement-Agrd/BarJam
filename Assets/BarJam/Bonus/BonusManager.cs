@@ -39,6 +39,9 @@ namespace BarJam
         private readonly List<string> lines = new List<string>();
 
         /// <summary>The bonus waiter was shot: a random bonus drops where he stood.</summary>
+        /// <summary>Shows a short message in the middle of the screen.</summary>
+        public void Say(string text, Color color) => hud.Announce(text, color);
+
         public void Award(Vector3 origin)
         {
             var options = System.Enum.GetValues(typeof(Kind)).Cast<Kind>().Where(k => k != last).ToList();

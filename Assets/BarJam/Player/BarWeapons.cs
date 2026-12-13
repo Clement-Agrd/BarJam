@@ -227,7 +227,13 @@ namespace BarJam
             if (barrels == null) return;
             float target = SecondsSinceShot < 0.2f ? 1500f : 0f;
             barrelSpin = Mathf.MoveTowards(barrelSpin, target, 3200f * Time.deltaTime);
-            barrels.Rotate(0f, 0f, barrelSpin * Time.deltaTime, Space.Self);
+            // the barrels turn around their own long axis, through the centre of the mesh
+            var filter = barrels.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null) return;
+            Bounds bounds = filter.sharedMesh.bounds;
+            Vector3 size = bounds.size;
+            Vector3 localAxis = size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;
+            barrels.RotateAround(barrels.TransformPoint(bounds.center), barrels.TransformDirection(localAxis), barrelSpin * Time.deltaTime);
         }
 
         internal void UpdateAim(bool held, float deltaTime)
@@ -249,6 +255,7 @@ namespace BarJam
             if (run.IsGameOver || Time.time < nextShot || !(pressed || (held && weapon.repeatWhileHeld)))
                 return;
 
+            Physics.SyncTransforms();      // moving targets (juggled shakers) must be where the player sees them
             nextShot = Time.time + weapon.interval;
             lastShot = Time.time;
             Transform aim = view.transform;
