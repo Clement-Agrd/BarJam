@@ -28,6 +28,18 @@ public class MainMenu : MonoBehaviour
         yield return SceneManager.LoadSceneAsync("BarJam_Salle");
     }
 
+    public void HowToPlay()
+    {
+        howToPlay.SetActive(true);
+        mainMenu.SetActive(false);
+    }
+
+    public void QuitHowToPlay()
+    {
+        mainMenu.SetActive(true);
+        howToPlay.SetActive(false);
+    }
+
     public void Quit()
     {
         Application.Quit();
