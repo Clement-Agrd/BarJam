@@ -19,50 +19,53 @@ public class Menu : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+        if (Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            playerController.enabled = false;
             TogglePause();
+        }
     }
 
     public void TogglePause()
-    {
-        if (isPaused)
-            Resume();
-        else
-            Pause();
-    }
+        {
+            if (isPaused)
+                Resume();
+            else
+                Pause();
+        }
 
-    public void Pause()
-    {
-        if (isPaused) return;
+        public void Pause()
+        {
+            if (isPaused) return;
 
-        isPaused = true;
-        scaleBeforePause = Time.timeScale;
-        Time.timeScale = 0f;
-        if (playerController != null) playerController.enabled = false;
-        pauseMenu.SetActive(true);
-    }
+            isPaused = true;
+            scaleBeforePause = Time.timeScale;
+            Time.timeScale = 0f;
+            if (playerController != null) playerController.enabled = false;
+            pauseMenu.SetActive(true);
+        }
 
-    public void Resume()
-    {
-        if (!isPaused) return;
+        public void Resume()
+        {
+            if (!isPaused) return;
 
-        isPaused = false;
-        Time.timeScale = scaleBeforePause;
-        pauseMenu.SetActive(false);
-        if (playerController != null) playerController.enabled = true;
-    }
+            isPaused = false;
+            Time.timeScale = scaleBeforePause;
+            pauseMenu.SetActive(false);
+            playerController.enabled = true;
+        }
 
-    public void Restart()
-    {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(
-            SceneManager.GetActiveScene().buildIndex
-        );
-    }
+        public void Restart()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(
+                SceneManager.GetActiveScene().buildIndex
+            );
+        }
 
-    public void MainMenu()
-    {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene("MainMenu");
-    }
+        public void MainMenu()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene("MainMenu");
+        }
 }
