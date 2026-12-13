@@ -14,11 +14,8 @@ namespace BarJam
         [SerializeField] private BarWeapons weapons;
         [SerializeField] private Text score;
         [SerializeField] private Text weapon;
-        [SerializeField] private Text crosshair;
+        [SerializeField] private Graphic crosshair;
         [SerializeField] private Text drinking;
-        [SerializeField] private GameObject drinkingPanel;
-        [SerializeField] private GameObject controlsPanel;
-        [SerializeField] private GameObject weaponHint;
         [SerializeField] private Text finalScore;
         [SerializeField] private GameObject gameOver;
 
@@ -72,12 +69,6 @@ namespace BarJam
 
             weapon.text = weapons.WeaponName;
 
-            // waiter mode: no control hints, the tray name sits in the middle of its plank
-            bool serving = run.WaiterMode;
-            if (controlsPanel != null) controlsPanel.SetActive(!serving);
-            if (weaponHint != null) weaponHint.SetActive(!serving);
-            weapon.rectTransform.anchoredPosition = new Vector2(0f, serving ? -38f : -20f);
-            crosshair.text = weapons.IsAiming ? "┼" : "+";
             crosshair.color = weapons.SecondsSinceImpact > 0.18f ? Color.white : weapons.LastShotResult switch
             {
                 BarWeapons.ShotResult.Alcohol => new Color(0.47f, 1f, 0.49f),
@@ -85,9 +76,7 @@ namespace BarJam
                 _ => new Color(1f, 0.80f, 0.38f)
             };
 
-            bool someoneDrinks = run.IsSomeoneDrinking && !run.IsGameOver;
-            drinking.enabled = someoneDrinks;
-            if (drinkingPanel != null) drinkingPanel.SetActive(someoneDrinks);
+            drinking.enabled = run.IsSomeoneDrinking && !run.IsGameOver;
             gameOver.SetActive(run.IsGameOver);
         }
 

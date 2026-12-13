@@ -9,6 +9,7 @@ public class Menu : MonoBehaviour
     [SerializeField] private BarPlayerController playerController;
 
     private bool isPaused;
+    private float scaleBeforePause = 1f;
 
     private void Start()
     {
@@ -18,11 +19,8 @@ public class Menu : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            playerController.enabled = false;
+        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             TogglePause();
-        }
     }
 
     public void TogglePause()
@@ -35,17 +33,23 @@ public class Menu : MonoBehaviour
 
     public void Pause()
     {
+        if (isPaused) return;
+
         isPaused = true;
+        scaleBeforePause = Time.timeScale;
         Time.timeScale = 0f;
+        if (playerController != null) playerController.enabled = false;
         pauseMenu.SetActive(true);
     }
 
     public void Resume()
     {
+        if (!isPaused) return;
+
         isPaused = false;
-        Time.timeScale = 1f;
+        Time.timeScale = scaleBeforePause;
         pauseMenu.SetActive(false);
-        playerController.enabled = true;
+        if (playerController != null) playerController.enabled = true;
     }
 
     public void Restart()

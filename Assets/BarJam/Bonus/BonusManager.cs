@@ -165,20 +165,29 @@ namespace BarJam
                 hourglass.transform.localScale = Vector3.one * 0.16f;
             }
 
-            for (float t = 0f; t < 0.25f; t += Time.unscaledDeltaTime)
+            const float easeIn = 0.25f;
+            const float easeOut = 0.4f;
+            float start = Time.unscaledTime;
+            while (true)
             {
-                SetTimeScale(Mathf.Lerp(1f, slowScale, t / 0.25f));
-                yield return null;
-            }
-            SetTimeScale(slowScale);
-            while (Time.unscaledTime < slowEnd)
-            {
-                if (hourglass != null) hourglass.transform.Rotate(0f, 120f * Time.unscaledDeltaTime, 0f, Space.Self);
-                yield return null;
-            }
-            for (float t = 0f; t < 0.4f; t += Time.unscaledDeltaTime)
-            {
-                SetTimeScale(Mathf.Lerp(slowScale, 1f, t / 0.4f));
+                float now = Time.unscaledTime;
+                if (Time.timeScale <= 0f)
+                {
+                    start += Time.unscaledDeltaTime;
+                    slowEnd += Time.unscaledDeltaTime;
+                }
+                else if (now < start + easeIn)
+                    SetTimeScale(Mathf.Lerp(1f, slowScale, (now - start) / easeIn));
+                else if (now < slowEnd)
+                {
+                    SetTimeScale(slowScale);
+                    if (hourglass != null) hourglass.transform.Rotate(0f, 120f * Time.unscaledDeltaTime, 0f, Space.Self);
+                }
+                else if (now < slowEnd + easeOut)
+                    SetTimeScale(Mathf.Lerp(slowScale, 1f, (now - slowEnd) / easeOut));
+                else
+                    break;
+
                 yield return null;
             }
             SetTimeScale(1f);
