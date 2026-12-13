@@ -501,7 +501,7 @@ MonoBehaviour:
   - {fileID: 4743028543076537385, guid: 410a230c480950b47a09f63dc9e78602, type: 3}
   - {fileID: 1049432821106190997, guid: 3ead2c54e9972954fad8ee4aa4f5ba09, type: 3}
   minDrinks: 1
-  maxDrinks: 8
+  maxDrinks: 3
   reloadDelay: {x: 1, y: 2.5}
   standDistance: 0.6
   drinkSpacing: 0.4
@@ -576,8 +576,8 @@ MonoBehaviour:
     y: 0
     width: 0
     height: 0
-  exitPoint: {x: 0, y: 0, z: 0}
   lifetime: 35
+  tourPoints: []
 --- !u!1 &5619063030492516625
 GameObject:
   m_ObjectHideFlags: 0

@@ -299,7 +299,7 @@ MonoBehaviour:
   - {fileID: 4743028543076537385, guid: 410a230c480950b47a09f63dc9e78602, type: 3}
   - {fileID: 1049432821106190997, guid: 3ead2c54e9972954fad8ee4aa4f5ba09, type: 3}
   minDrinks: 1
-  maxDrinks: 8
+  maxDrinks: 3
   reloadDelay: {x: 1, y: 2.5}
   standDistance: 0.6
   drinkSpacing: 0.4
@@ -368,6 +368,8 @@ MonoBehaviour:
   avoidRadius: 1.3
   minSeparation: 0.75
   handMoveTime: 0.45
+  serviceDoor: {fileID: 0}
+  returnSpeed: 5.2
   freeze: 0
   noShove: 0
 --- !u!114 &4885875411608146386

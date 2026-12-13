@@ -79,7 +79,7 @@ namespace BarJam
             run.SetGauge(startGauge);
             run.ResetStreak();
 
-            Teleport(new Vector3(refillPoint.x + 1.2f, spawnHeight, refillPoint.z), 180f);
+            Teleport(new Vector3(refillPoint.x - 1.2f, spawnHeight, refillPoint.z), 180f);
             waiterPlayer.Begin(refillPoint);
             SpawnExitButton();
             modeStart = Time.time;
@@ -114,7 +114,7 @@ namespace BarJam
             if (run.IsGameOver) return;
 
             // safety net: if the player ever ends up below the floor, bring him back to the service point
-            if (player.transform.position.y < -1f) Teleport(new Vector3(refillPoint.x + 1.2f, spawnHeight, refillPoint.z), 180f);
+            if (player.transform.position.y < -1f) Teleport(new Vector3(refillPoint.x - 1.2f, spawnHeight, refillPoint.z), 180f);
             gunmen.RemoveAll(g => g == null);
             if (Time.time >= nextGunman && gunmen.Count < maxGunmen)
             {

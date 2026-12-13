@@ -59,13 +59,19 @@ namespace BarJam.WaiterModeEditor
             so2.FindProperty("buttonPrefab").objectReferenceValue = buttonModel;
             so2.ApplyModifiedPropertiesWithoutUndo();
 
-            // the button the player shoots, next to the shooting position
-            var button = (GameObject)PrefabUtility.InstantiatePrefab(buttonModel);
-            button.name = "EasterEggButton";
-            Vector3 p = player.transform.position;
-            button.transform.position = p + player.transform.forward * 1.6f + player.transform.right * 1.2f + Vector3.up * 1.1f;
-            button.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
-            button.transform.localScale = Vector3.one * 2.5f;
+            // the button the player shoots: the one already placed in the scene, otherwise a new one next to the player
+            GameObject button = null;
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+                if (t.parent == null && t.name.StartsWith("easter_egg_button")) { button = t.gameObject; break; }
+            if (button == null)
+            {
+                button = (GameObject)PrefabUtility.InstantiatePrefab(buttonModel);
+                button.name = "EasterEggButton";
+                Vector3 p = player.transform.position;
+                button.transform.position = p + player.transform.forward * 1.6f + player.transform.right * 1.2f + Vector3.up * 1.1f;
+                button.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+                button.transform.localScale = Vector3.one * 2.5f;
+            }
             manager.SetupButton(button);
 
             EditorSceneManager.MarkSceneDirty(root.scene);
