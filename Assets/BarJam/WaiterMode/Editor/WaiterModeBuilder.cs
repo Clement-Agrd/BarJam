@@ -65,7 +65,7 @@ namespace BarJam.WaiterModeEditor
             Vector3 p = player.transform.position;
             button.transform.position = p + player.transform.forward * 1.6f + player.transform.right * 1.2f + Vector3.up * 1.1f;
             button.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
-            button.transform.localScale = Vector3.one * 6f;
+            button.transform.localScale = Vector3.one * 2.5f;
             manager.SetupButton(button);
 
             EditorSceneManager.MarkSceneDirty(root.scene);

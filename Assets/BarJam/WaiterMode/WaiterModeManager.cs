@@ -27,6 +27,8 @@ namespace BarJam
         [SerializeField] private Vector3 saboteurStart = new Vector3(-2.5f, 0f, -3.5f);
         [SerializeField] private Rect zone = new Rect(-18f, -16f, 17f, 15f);
         [SerializeField, Min(0f)] private float startGauge = 70f;
+        [Tooltip("The player appears this high above the floor and drops onto it.")]
+        [SerializeField, Min(0f)] private float spawnHeight = 0.5f;
 
         [Header("Gunmen")]
         [SerializeField, Min(1)] private int startingGunmen = 4;
@@ -41,6 +43,7 @@ namespace BarJam
         private float nextGunman;
         private float modeStart;
         private EventDirector eventDirector;
+        private GameObject walls;
         private GameObject exitButton;
 
         public bool WaiterModeActive { get; private set; }
@@ -72,10 +75,11 @@ namespace BarJam
             }
 
             run.WaiterMode = true;
+            BuildWalls();
             run.SetGauge(startGauge);
             run.ResetStreak();
 
-            Teleport(new Vector3(refillPoint.x + 1.2f, 0f, refillPoint.z), 180f);
+            Teleport(new Vector3(refillPoint.x + 1.2f, spawnHeight, refillPoint.z), 180f);
             waiterPlayer.Begin(refillPoint);
             SpawnExitButton();
             modeStart = Time.time;
@@ -90,6 +94,7 @@ namespace BarJam
             WaiterModeActive = false;
 
             waiterPlayer.End();
+            if (walls != null) Destroy(walls);
             run.WaiterMode = false;
             run.SetGauge(Mathf.Max(savedGauge, 30f));
             foreach (var g in gunmen) if (g != null) Destroy(g);
@@ -107,6 +112,9 @@ namespace BarJam
         {
             if (!WaiterModeActive) return;
             if (run.IsGameOver) return;
+
+            // safety net: if the player ever ends up below the floor, bring him back to the service point
+            if (player.transform.position.y < -1f) Teleport(new Vector3(refillPoint.x + 1.2f, spawnHeight, refillPoint.z), 180f);
             gunmen.RemoveAll(g => g == null);
             if (Time.time >= nextGunman && gunmen.Count < maxGunmen)
             {
@@ -125,12 +133,33 @@ namespace BarJam
             }
         }
 
+        // ------------------------------------------------------------------ keeping the player on the floor
+
+        private void BuildWalls()
+        {
+            walls = new GameObject("WaiterModeWalls");
+            const float half = 18.4f;              // the floor plane is about 18.7 m from the centre
+            const float thickness = 1f, height = 8f;
+            AddWall(new Vector3(0f, height / 2f, half + thickness / 2f), new Vector3(half * 2f + 2f, height, thickness));
+            AddWall(new Vector3(0f, height / 2f, -half - thickness / 2f), new Vector3(half * 2f + 2f, height, thickness));
+            AddWall(new Vector3(half + thickness / 2f, height / 2f, 0f), new Vector3(thickness, height, half * 2f + 2f));
+            AddWall(new Vector3(-half - thickness / 2f, height / 2f, 0f), new Vector3(thickness, height, half * 2f + 2f));
+        }
+
+        private void AddWall(Vector3 centre, Vector3 size)
+        {
+            var box = walls.AddComponent<BoxCollider>();
+            box.center = centre;
+            box.size = size;
+        }
+
         private void Teleport(Vector3 position, float yaw)
         {
             var motor = player.GetComponent<CharacterController>();
             motor.enabled = false;
             player.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             motor.enabled = true;
+            player.StopFalling();
             Physics.SyncTransforms();
         }
 
@@ -147,7 +176,7 @@ namespace BarJam
             var box = go.AddComponent<BoxCollider>();
             var filter = go.GetComponentInChildren<MeshFilter>();
             box.center = new Vector3(0f, 0.02f, 0f);
-            box.size = new Vector3(0.14f, 0.08f, 0.14f);
+            box.size = new Vector3(0.18f, 0.1f, 0.18f);
             go.AddComponent<BarTarget>().Configure(BarTarget.TargetKind.Bonus);
             var button = go.AddComponent<WaiterModeButton>();
             button.manager = this;

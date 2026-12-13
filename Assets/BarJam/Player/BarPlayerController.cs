@@ -97,6 +97,7 @@ namespace BarJam
 
         private void Update()
         {
+            KeepOnGround();
             if (run.IsGameOver)
             {
                 weapons.ResetAim();
@@ -160,6 +161,8 @@ namespace BarJam
             if (!float.IsFinite(deltaTime) || deltaTime <= 0f)
                 return;
 
+            deltaTime = Mathf.Min(deltaTime, 0.05f);          // a long frame must not push the controller through the floor
+
             Vector2 inputDirection = move.ReadValue<Vector2>();
             Vector3 direction = Vector3.ClampMagnitude(transform.right * inputDirection.x + transform.forward * inputDirection.y, 1f);
             if (slideDistance <= 0f && slide.WasPressedThisFrame())
@@ -192,6 +195,11 @@ namespace BarJam
 
             StandUp(deltaTime);
             float speed = motor.height < standingHeight ? walkSpeed * 0.65f : sprint.IsPressed() ? sprintSpeed : walkSpeed;
+            if (!hasGroundedPosition)
+            {
+                lastGroundedPosition = transform.position;            // the starting place is a safe one
+                hasGroundedPosition = true;
+            }
             if (motor.isGrounded)
                 verticalSpeed = -2f;
             verticalSpeed = Mathf.Max(-MaxFallSpeed, verticalSpeed - gravity * deltaTime);
@@ -220,6 +228,35 @@ namespace BarJam
             slideDistance = 0f;
             return CollisionFlags.Sides;
         }
+
+        private Vector3 lastGroundedPosition;
+        private bool hasGroundedPosition;
+
+        // remembers the last place the player stood on, and brings him back there if he ever falls out of the world
+        private void KeepOnGround()
+        {
+            if (!hasGroundedPosition)
+            {
+                lastGroundedPosition = transform.position;            // the starting place is a safe one
+                hasGroundedPosition = true;
+            }
+
+            if (transform.position.y < -5f)
+            {
+                motor.enabled = false;
+                transform.position = lastGroundedPosition;
+                motor.enabled = true;
+                verticalSpeed = 0f;
+                Physics.SyncTransforms();
+            }
+            else if (motor.isGrounded && transform.position.y > -1f)
+            {
+                lastGroundedPosition = transform.position;
+            }
+        }
+
+        /// <summary>Cancels the fall speed (after a teleport).</summary>
+        public void StopFalling() => verticalSpeed = 0f;
 
         private void TryStartTableSlide(Vector3 approach)
         {

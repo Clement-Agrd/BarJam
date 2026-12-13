@@ -8308,6 +8308,7 @@ MonoBehaviour:
   barrelPrefab: {fileID: 1755932857410429260, guid: 86eb54abef9ea0447808fd77cf47e276, type: 3}
   boardPrefab: {fileID: 596048896018837180, guid: 983b3b9cccef462468523f07a2dc2988, type: 3}
   capacity: 6
+  barrelSeconds: 25
   reach: 4.2
   refillRadius: 2.6
   refillInterval: 0.3
@@ -15448,15 +15449,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
       propertyPath: m_LocalScale.x
-      value: 6
+      value: 2.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
       propertyPath: m_LocalScale.y
-      value: 6
+      value: 2.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
       propertyPath: m_LocalScale.z
-      value: 6
+      value: 2.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
       propertyPath: m_LocalPosition.x
@@ -15568,7 +15569,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.14, y: 0.08, z: 0.14}
+  m_Size: {x: 0.18, y: 0.1, z: 0.18}
   m_Center: {x: 0, y: 0.02, z: 0}
 --- !u!1 &1120459984
 GameObject:
@@ -21261,7 +21262,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1588509228}
   - component: {fileID: 1588509227}
-  - component: {fileID: 1588509229}
   m_Layer: 0
   m_Name: BonusManager
   m_TagString: Untagged
@@ -21311,20 +21311,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1588509229
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1588509226}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5915b116975bd9f489f6a42bf0396d34, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BarJam.BonusDebug
-  manager: {fileID: 1588509227}
-  director: {fileID: 2043906974}
 --- !u!1 &1598701256
 GameObject:
   m_ObjectHideFlags: 0
@@ -31096,6 +31082,8 @@ MonoBehaviour:
   manager: {fileID: 1588509227}
   template: {fileID: 2019196838}
   spawnPoint: {fileID: 672976591}
+  tourPoints: []
+  walkSpeed: 1.5
   zone:
     serializedVersion: 2
     x: -16
@@ -31104,6 +31092,7 @@ MonoBehaviour:
     height: 11.5
   run: {fileID: 2010582331}
   firstDelay: 12
+  spawnInterval: 0
   pause: {x: 25, y: 45}
   stayTime: 35
 --- !u!4 &2043906975
@@ -31790,6 +31779,7 @@ MonoBehaviour:
   barrelUnlockInterval: 120
   firstContestDelay: {x: 20, y: 55}
   betweenContests: {x: 50, y: 95}
+  paused: 0
 --- !u!4 &2074449454
 Transform:
   m_ObjectHideFlags: 0
