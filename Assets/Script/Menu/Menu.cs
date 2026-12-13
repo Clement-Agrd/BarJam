@@ -19,7 +19,9 @@ public class Menu : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+        if (Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            playerController.enabled = false;
             TogglePause();
     }
 
@@ -49,7 +51,7 @@ public class Menu : MonoBehaviour
         isPaused = false;
         Time.timeScale = scaleBeforePause;
         pauseMenu.SetActive(false);
-        if (playerController != null) playerController.enabled = true;
+        playerController.enabled = true;
     }
 
     public void Restart()
