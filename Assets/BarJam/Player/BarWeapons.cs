@@ -148,7 +148,6 @@ namespace BarJam
         public bool Locked;
         public GameObject ViewModelRoot => viewModel != null ? viewModel.gameObject : null;
         public GameObject PistolModel => models.Length > 0 ? models[0] : null;
-        public string WeaponName => weapons[weaponIndex].name;
         public float SecondsSinceShot => Time.unscaledTime - lastShot;
         public float SecondsSinceImpact => Time.unscaledTime - lastImpact;
         public ShotResult LastShotResult { get; private set; }
