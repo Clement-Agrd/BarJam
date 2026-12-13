@@ -57,6 +57,8 @@ namespace BarJam
         private void Awake()
         {
             motor = GetComponent<CharacterController>();
+            // Moving scene colliders can overlap the capsule. Use the movement sweep without native depenetration.
+            motor.enableOverlapRecovery = false;
             weapons = GetComponent<BarWeapons>();
             run = GetComponent<BarRunState>();
             standingHeight = motor.height;
@@ -125,7 +127,10 @@ namespace BarJam
                 return;
             }
 
-            float deltaTime = Time.deltaTime;
+            if (Time.timeScale <= 0f)
+                return;
+
+            float deltaTime = Time.unscaledDeltaTime;
             float wheel = cycleWeapon.ReadValue<float>();
             if (wheel != 0f)
                 weapons.SelectRelative(wheel > 0f ? 1 : -1);
@@ -136,9 +141,7 @@ namespace BarJam
 
             weapons.UpdateAim(aim.IsPressed(), deltaTime);
             RotateView(deltaTime);
-            // Use the real frame duration so a change of time scale mid-frame cannot change the player's speed.
-            if (Time.timeScale > 0f)
-                Move(Time.unscaledDeltaTime);
+            Move(deltaTime);
             weapons.TryFire(fire.WasPressedThisFrame(), fire.IsPressed());
         }
 
@@ -160,9 +163,9 @@ namespace BarJam
             Vector2 inputDirection = move.ReadValue<Vector2>();
             Vector3 direction = Vector3.ClampMagnitude(transform.right * inputDirection.x + transform.forward * inputDirection.y, 1f);
             if (slideDistance <= 0f && slide.WasPressedThisFrame())
-                slideRequestedUntil = Time.time + 0.15f;
+                slideRequestedUntil = Time.unscaledTime + 0.15f;
 
-            if (motor.isGrounded && Time.time <= slideRequestedUntil)
+            if (motor.isGrounded && Time.unscaledTime <= slideRequestedUntil)
             {
                 Vector3 approach = direction.sqrMagnitude > 0.01f ? direction.normalized : transform.forward;
                 TryStartTableSlide(approach);

@@ -25,7 +25,7 @@ namespace BarJam
         [SerializeField, Min(1f)] private float bombWaveSpeed = 26f;
         [Header("Slow motion")]
         [SerializeField, Range(0.05f, 1f)] private float slowScale = 0.35f;
-        [SerializeField, Min(1f)] private float slowSeconds = 5f;
+        [SerializeField, Min(1f)] private float slowSeconds = 9f;
         [Header("Score")]
         [SerializeField, Min(1f)] private float scoreFactor = 2f;
         [SerializeField, Min(1f)] private float scoreSeconds = 15f;
@@ -68,7 +68,7 @@ namespace BarJam
                 case Kind.ScoreBoost: item = Instantiate(scoreModelPrefab); item.transform.localScale *= 1.6f; light = new Color(1f, 0.85f, 0.2f); break;
                 case Kind.Minigun: item = Instantiate(minigunPrefab); light = new Color(1f, 0.35f, 0.25f); break;
             }
-            foreach (var c in item.GetComponentsInChildren<Collider>()) Destroy(c);
+            RemoveVisualColliders(item);
             item.transform.position = position;
 
             var glow = item.GetComponentInChildren<Light>();
@@ -159,7 +159,7 @@ namespace BarJam
             if (hourglassPrefab != null && weapons != null)
             {
                 hourglass = Instantiate(hourglassPrefab, weapons.View.transform);
-                foreach (var c in hourglass.GetComponentsInChildren<Collider>()) Destroy(c);
+                RemoveVisualColliders(hourglass);
                 hourglass.AddComponent<EmissiveCycle>();
                 hourglass.transform.localPosition = new Vector3(0.45f, 0.3f, 1.1f);
                 hourglass.transform.localScale = Vector3.one * 0.16f;
@@ -190,6 +190,15 @@ namespace BarJam
         {
             Time.timeScale = scale;
             Time.fixedDeltaTime = 0.02f * scale;
+        }
+
+        private static void RemoveVisualColliders(GameObject visual)
+        {
+            foreach (var collider in visual.GetComponentsInChildren<Collider>(true))
+            {
+                collider.enabled = false;
+                Destroy(collider);
+            }
         }
 
         private void OnDisable()

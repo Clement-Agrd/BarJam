@@ -67,10 +67,15 @@ namespace BarJam.BonusEditor
                 if (old != null) Object.DestroyImmediate(old.gameObject);
                 var gun = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Arts/Minigun.fbx"), armes);
                 gun.name = "Minigun";
-                gun.transform.localPosition = new Vector3(0.02f, -0.02f, 0.1f);
+                gun.transform.localPosition = new Vector3(-0.02f, -0.005f, -0.06f);
                 gun.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 gun.transform.localScale = Vector3.one * 0.12f;
                 foreach (var c in gun.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                var barrel = gun.transform.Find("Minigun_canon").GetComponent<MeshFilter>();
+                Bounds barrelBounds = barrel.sharedMesh.bounds;
+                var muzzle = new GameObject("Bouche minigun").transform;
+                muzzle.SetParent(gun.transform, false);
+                muzzle.position = barrel.transform.TransformPoint(new Vector3(barrelBounds.min.x, barrelBounds.center.y, barrelBounds.center.z));
                 gun.SetActive(false);
 
                 var models = so.FindProperty("models");
@@ -90,14 +95,16 @@ namespace BarJam.BonusEditor
                 e.FindPropertyRelative("projectiles").intValue = 1;
                 e.FindPropertyRelative("range").floatValue = 45f;
                 e.FindPropertyRelative("repeatWhileHeld").boolValue = true;
-                e.FindPropertyRelative("projectilePrefab").objectReferenceValue = null;
-                e.FindPropertyRelative("muzzle").objectReferenceValue = null;
-                e.FindPropertyRelative("projectileSpeed").floatValue = 80f;
-                e.FindPropertyRelative("projectileScale").floatValue = 0.5f;
+                e.FindPropertyRelative("projectilePrefab").objectReferenceValue =
+                    AssetDatabase.LoadAssetAtPath<GameObject>("Assets/BarJam/Player/BarProjectile.prefab").GetComponent<BarProjectile>();
+                e.FindPropertyRelative("muzzle").objectReferenceValue = muzzle;
+                e.FindPropertyRelative("projectileSpeed").floatValue = 220f;
+                e.FindPropertyRelative("projectileScale").floatValue = 0.8f;
                 e.FindPropertyRelative("aimFieldOfView").floatValue = 0f;
                 e.FindPropertyRelative("damageProfile").enumValueIndex = 1;      // pistol damage
-                e.FindPropertyRelative("casingModel").objectReferenceValue = null;
-                e.FindPropertyRelative("casingScale").floatValue = 0.1f;
+                e.FindPropertyRelative("casingModel").objectReferenceValue =
+                    AssetDatabase.LoadAssetAtPath<GameObject>("Assets/BarJam/Player/Models/Minigun_douille.fbx");
+                e.FindPropertyRelative("casingScale").floatValue = 0.075f;
                 e.FindPropertyRelative("bonusOnly").boolValue = true;
                 so.ApplyModifiedProperties();
 
@@ -107,18 +114,19 @@ namespace BarJam.BonusEditor
                 var font = hudT.GetComponentInChildren<Text>(true).font;
                 foreach (var n in new[] { "Annonce bonus", "Bonus actifs" }) { var o = hudT.Find(n); if (o != null) Object.DestroyImmediate(o.gameObject); }
 
-                var announce = NewText("Annonce bonus", hudT, font, 84, FontStyle.Bold, TextAnchor.MiddleCenter);
-                announce.rectTransform.anchorMin = announce.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-                announce.rectTransform.sizeDelta = new Vector2(1000f, 140f);
-                announce.rectTransform.anchoredPosition = new Vector2(0f, 190f);
-                announce.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3f, -3f);
+                var announce = NewText("Annonce bonus", hudT, font, 24, FontStyle.Bold, TextAnchor.MiddleLeft);
+                announce.rectTransform.anchorMin = announce.rectTransform.anchorMax = new Vector2(0f, 1f);
+                announce.rectTransform.pivot = new Vector2(0f, 1f);
+                announce.rectTransform.sizeDelta = new Vector2(290f, 28f);
+                announce.rectTransform.anchoredPosition = new Vector2(262f, -16f);
+                announce.gameObject.AddComponent<Outline>().effectDistance = new Vector2(1.6f, -1.6f);
                 announce.gameObject.SetActive(false);
 
-                var effects = NewText("Bonus actifs", hudT, font, 26, FontStyle.Bold, TextAnchor.LowerCenter);
-                effects.rectTransform.anchorMin = effects.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-                effects.rectTransform.pivot = new Vector2(0.5f, 0f);
-                effects.rectTransform.sizeDelta = new Vector2(500f, 130f);
-                effects.rectTransform.anchoredPosition = new Vector2(0f, 70f);
+                var effects = NewText("Bonus actifs", hudT, font, 18, FontStyle.Bold, TextAnchor.UpperLeft);
+                effects.rectTransform.anchorMin = effects.rectTransform.anchorMax = new Vector2(0f, 1f);
+                effects.rectTransform.pivot = new Vector2(0f, 1f);
+                effects.rectTransform.sizeDelta = new Vector2(290f, 76f);
+                effects.rectTransform.anchoredPosition = new Vector2(262f, -53f);
                 effects.color = new Color(1f, 0.85f, 0.35f);
                 effects.gameObject.AddComponent<Outline>().effectDistance = new Vector2(1.5f, -1.5f);
 

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace BarJam
@@ -32,6 +33,8 @@ namespace BarJam
         public float ScoreBoostLeft => Mathf.Max(0f, scoreBoostUntil - Time.unscaledTime);
         public bool IsSomeoneDrinking => Time.time - lastDrinkTime < 0.12f;
 
+        public event Action ScoredAtFullGauge;
+
         private void Awake()
         {
             Gauge = startingGauge;
@@ -42,6 +45,8 @@ namespace BarJam
             if (IsGameOver)
                 return;
 
+            bool wasFull = Gauge >= 100f;
+            int previousScore = Score;
             bool cleanShot = alcohol > 0 && water == 0 && customers == 0;
             if (cleanShot)
             {
@@ -58,6 +63,8 @@ namespace BarJam
             }
 
             Gauge = Mathf.Clamp(Gauge + alcoholGain * alcohol - waterPenalty * water - customerPenalty * customers, 0f, 100f);
+            if (wasFull && Gauge >= 100f && Score > previousScore)
+                ScoredAtFullGauge?.Invoke();
         }
 
         /// <summary>Multiplies every score gain by "factor" for "seconds" (real time).</summary>

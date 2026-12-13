@@ -53,6 +53,7 @@ namespace BarJam.Characters
         WindmillWalker[] _others = new WindmillWalker[0];
         float _othersTime = -1f;
         readonly List<Transform> _otherT = new List<Transform>();
+        private BarNavigationObstacle[] roomObstacles;
         /// <summary>Every character and the player: nobody walks through them.</summary>
         List<Transform> OthersT { get { var _ = All; return _otherT; } }
         WindmillWalker[] All
@@ -554,8 +555,14 @@ namespace BarJam.Characters
             {
                 if (serviceDoor.IsInside(transform.position))
                 {
-                    yield return WalkTo(serviceDoor.RoomSide.position);
-                    yield return WalkDoorSegment(serviceDoor.RoomSide.position);
+                    Vector3 entrance = serviceDoor.RoomSide.position;
+                    yield return WalkTo(entrance);
+                    if (!At(entrance, 0.12f))
+                    {
+                        IsReturning = false;
+                        yield break;
+                    }
+                    yield return WalkDoorSegment(entrance);
                 }
                 yield return WalkDoorSegment(serviceDoor.Bend.position, towardRoom: false);
                 yield return WalkDoorSegment(serviceDoor.Backstage.position);
@@ -714,14 +721,16 @@ namespace BarJam.Characters
         readonly struct Rect2
         {
             public readonly float minX, maxX, minZ, maxZ;
+            public readonly bool solid;
 
-            public Rect2(Vector3 center, float radiusX, float radiusZ)
-                : this(center.x - radiusX, center.x + radiusX, center.z - radiusZ, center.z + radiusZ) { }
+            public Rect2(Vector3 center, float radiusX, float radiusZ, bool solid = false)
+                : this(center.x - radiusX, center.x + radiusX, center.z - radiusZ, center.z + radiusZ, solid) { }
 
-            private Rect2(float minX, float maxX, float minZ, float maxZ)
+            private Rect2(float minX, float maxX, float minZ, float maxZ, bool solid)
             {
                 this.minX = minX; this.maxX = maxX;
                 this.minZ = minZ; this.maxZ = maxZ;
+                this.solid = solid;
             }
 
             // A customer can enter the clearance area while the waiter is walking.
@@ -733,8 +742,8 @@ namespace BarJam.Characters
                 float x = origin.x - (minX + maxX) * 0.5f;
                 float z = origin.z - (minZ + maxZ) * 0.5f;
                 if (Mathf.Abs(x) >= Mathf.Abs(z))
-                    return x < 0f ? new Rect2(origin.x, maxX, minZ, maxZ) : new Rect2(minX, origin.x, minZ, maxZ);
-                return z < 0f ? new Rect2(minX, maxX, origin.z, maxZ) : new Rect2(minX, maxX, minZ, origin.z);
+                    return x < 0f ? new Rect2(origin.x, maxX, minZ, maxZ, solid) : new Rect2(minX, origin.x, minZ, maxZ, solid);
+                return z < 0f ? new Rect2(minX, maxX, origin.z, maxZ, solid) : new Rect2(minX, maxX, minZ, origin.z, solid);
             }
         }
 
@@ -745,6 +754,13 @@ namespace BarJam.Characters
             {
                 float radius = t.Radius + obstacleMargin * 0.5f;
                 list.Add(new Rect2(t.Center, radius, radius));
+            }
+            roomObstacles ??= FindObjectsByType<BarNavigationObstacle>(FindObjectsInactive.Include);
+            foreach (var obstacle in roomObstacles)
+            {
+                if (obstacle == null || !obstacle.isActiveAndEnabled || !obstacle.Shape.enabled) continue;
+                Bounds bounds = obstacle.Shape.bounds;
+                list.Add(new Rect2(bounds.center, bounds.extents.x + obstacleMargin, bounds.extents.z + obstacleMargin, solid: true));
             }
             if (extraObstacles != null)
                 foreach (var rend in extraObstacles)
@@ -805,9 +821,18 @@ namespace BarJam.Characters
         static List<Vector3> FindPath(Vector3 from, Vector3 to, List<Rect2> obstacles, bool allowOccupiedGoal)
         {
             to.y = from.y;
-            // Event participants sometimes have a fixed seat or gathering spot shared with another actor.
-            if (!allowOccupiedGoal && !IsClear(to, obstacles)) return new List<Vector3> { from };
-            obstacles.RemoveAll(o => Inside(from, o) || (allowOccupiedGoal && Inside(to, o)));
+            // Event seats can overlap customers or tables, while room furniture always blocks the route.
+            for (int i = obstacles.Count - 1; i >= 0; i--)
+            {
+                Rect2 obstacle = obstacles[i];
+                bool goalInside = Inside(to, obstacle);
+                if (goalInside && (obstacle.solid || !allowOccupiedGoal))
+                    return new List<Vector3> { from };
+                if (obstacle.solid)
+                    obstacles[i] = obstacle.AllowExit(from);
+                else if (goalInside || Inside(from, obstacle))
+                    obstacles.RemoveAt(i);
+            }
             if (IsVisible(from, to, obstacles)) return new List<Vector3> { from, to };
 
             var nodes = new List<Vector3> { from, to };
