@@ -48,9 +48,31 @@ namespace BarJam.Characters
         Transform[] _activeShots;
         WaiterServing _carrier;
 
+        Vector3? _topOverride;
+
+        /// <summary>Raised each time a duelist has drunk a shot.</summary>
+        public System.Action shotDrunk;
+
+        /// <summary>The shots of the board that stands on a table, while the contest runs.</summary>
+        public IEnumerable<BarTarget> LiveShots => _activeShots == null
+            ? Enumerable.Empty<BarTarget>()
+            : _activeShots.Where(s => s != null && s.gameObject.activeSelf).Select(s => s.GetComponent<BarTarget>()).Where(t => t != null);
+
+        public bool CanRunAt(CustomerTable table)
+        {
+            if (IsRunning || table.eventLock || board == null) return false;
+            return FindObjectsByType<VikingDrinker>(FindObjectsInactive.Exclude)
+                .Count(v => v.table == table && v.isActiveAndEnabled && !v.paused && v.GetComponent<PushLoop>() == null && v.GetComponent<PushVictim>() == null) >= 2;
+        }
+
         Vector3 TableTop
         {
-            get { var b = contestTable.bounds; return new Vector3(b.center.x, b.max.y, b.center.z); }
+            get
+            {
+                if (_topOverride.HasValue) return _topOverride.Value;
+                var b = contestTable.bounds;
+                return new Vector3(b.center.x, b.max.y, b.center.z);
+            }
         }
 
         [Tooltip("If off, an EventDirector decides when the contest starts (it calls RunEvent).")]
@@ -128,6 +150,70 @@ namespace BarJam.Characters
             if (serviceTable != null) serviceTable.eventLock = false;
             _carrier = null;
             IsRunning = false;
+        }
+
+        /// <summary>
+        /// The player puts a fresh board on a table: the same contest as the normal game, without a waiter bringing the board.
+        /// "navigator" is any active waiter, used to find paths.
+        /// </summary>
+        public IEnumerator RunDelivered(CustomerTable serviceTable, WaiterServing navigator)
+        {
+            if (navigator == null || _shotIndices == null || _shotIndices.Length == 0 || !CanRunAt(serviceTable)) yield break;
+
+            Vector3 top = new Vector3(serviceTable.Center.x, serviceTable.TopY, serviceTable.Center.z);
+            _topOverride = top;
+            Vector3 center = top;
+            var drinkers = FindObjectsByType<VikingDrinker>(FindObjectsInactive.Exclude)
+                .Where(v => v.isActiveAndEnabled && !v.paused && v.GetComponent<PushLoop>() == null && v.GetComponent<PushVictim>() == null)
+                .OrderBy(v => (v.transform.position - center).sqrMagnitude).ToArray();
+            var duelists = drinkers.Where(v => v.table == serviceTable).Take(2).OrderBy(v => v.transform.position.x).ToArray();
+            if (duelists.Length < 2) { _topOverride = null; yield break; }
+
+            IsRunning = true;
+            StartedCount++;
+            _carrier = navigator;
+            serviceTable.eventLock = true;
+            serviceTable.ClearDrinks();
+
+            int spectatorCount = Mathf.Clamp(Mathf.RoundToInt(drinkers.Length * crowdShare) - 2, 0, 3);
+            var crowd = drinkers.Where(v => v != duelists[0] && v != duelists[1]).Take(spectatorCount).Select(CreatePerson).ToArray();
+            var a = CreatePerson(duelists[0]);
+            var b = CreatePerson(duelists[1]);
+            var participants = new[] { a, b }.Concat(crowd).ToArray();
+            foreach (var participant in participants) participant.drinker.paused = true;
+
+            // the board appears on the table
+            _activeBoard = Instantiate(board, top, Quaternion.identity);
+            _activeBoard.name = board.name + " · Concours";
+            var hierarchy = _activeBoard.GetComponentsInChildren<Transform>(true);
+            _activeShots = _shotIndices.Select(i => hierarchy[i]).ToArray();
+            foreach (var shot in _activeShots)
+            {
+                if (shot.TryGetComponent(out BottleShatter shatter)) shatter.respawnDelay = 0f;
+                if (shot.TryGetComponent(out BarTarget shotTarget)) shotTarget.Configure(BarTarget.TargetKind.Alcohol);
+            }
+            _activeBoard.gameObject.SetActive(true);
+            StartCoroutine(PopBoard(_activeBoard));
+
+            Gather(a, b, crowd);
+            while (_moving > 0) yield return null;
+            yield return RunContest(a, b, crowd, participants);
+            serviceTable.eventLock = false;
+            _topOverride = null;
+            _carrier = null;
+            IsRunning = false;
+        }
+
+        static IEnumerator PopBoard(Transform t)
+        {
+            Vector3 full = t.localScale;
+            for (float k = 0f; k < 0.25f; k += Time.deltaTime)
+            {
+                if (t == null) yield break;
+                t.localScale = full * Mathf.SmoothStep(0f, 1f, k / 0.25f);
+                yield return null;
+            }
+            if (t != null) t.localScale = full;
         }
 
         static Person CreatePerson(VikingDrinker drinker)
@@ -281,6 +367,7 @@ namespace BarJam.Characters
                 if (s == null || !s.gameObject.activeSelf || (sh != null && sh.IsBroken)) continue;   // broken by the player: nothing to drink
                 yield return p.drinker.DrinkRoutine(s.gameObject, speed, shotDrinkTime, false);
                 drunk++; count(drunk);
+                shotDrunk?.Invoke();
             }
             done(p);
         }

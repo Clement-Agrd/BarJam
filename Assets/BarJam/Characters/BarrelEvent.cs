@@ -14,6 +14,13 @@ namespace BarJam.Characters
     {
         public enum Kind { Water, Beer }
 
+        /// <summary>Raised each time a viking has drunk a cup from the barrel.</summary>
+        public System.Action drank;
+        /// <summary>The barrel put on a table by the player (waiter mode), while it stands.</summary>
+        public BarTarget PlayerBarrel { get; private set; }
+        public bool CanRunAt(CustomerTable table) =>
+            !table.eventLock && table.seats.Exists(v => v != null && v.isActiveAndEnabled && !v.paused);
+
         [Header("Prefabs")]
         public GameObject waterBarrelPrefab;
         public GameObject beerBarrelPrefab;
@@ -175,6 +182,89 @@ namespace BarJam.Characters
                 if (BarrelAvailable) Destroy(_barrel.gameObject);
                 yield return ResumeService(carrier);
             }
+            while (_moving > 0) yield return null;
+        }
+
+        /// <summary>
+        /// The barrel is already on the table (the player brought it): the vikings gather around it and serve themselves
+        /// until it is broken or "duration" has passed. "navigator" is any active waiter, used to find paths.
+        /// </summary>
+        public IEnumerator RunDelivered(CustomerTable table, WaiterServing navigator, float duration)
+        {
+            var prefab = beerBarrelPrefab;
+            var cupPrefab = beerCupPrefab;
+            if (prefab == null || cupPrefab == null || navigator == null || !CanRunAt(table)) yield break;
+
+            _carrier = navigator; _broken = false; _stop = false; _moving = 0; _mode = 0; _cups.Clear();
+            table.eventLock = true;
+            table.ClearDrinks();
+
+            _barrel = Instantiate(prefab).transform;
+            _barrel.gameObject.name = prefab.name;
+            var bounds = BoundsOf(_barrel.gameObject);
+            _barrel.position += new Vector3(table.Center.x - bounds.center.x, table.TopY - bounds.min.y, table.Center.z - bounds.center.z);
+            Vector3 fullScale = _barrel.localScale;
+            if (_barrel.TryGetComponent(out BarJam.FX.BottleShatter shatter)) shatter.shattered += () => _broken = true;
+            if (_barrel.TryGetComponent(out BarTarget target))
+            {
+                target.Configure(BarTarget.TargetKind.Alcohol);
+                target.damaged += _ => StartCoroutine(Wobble(fullScale));
+                PlayerBarrel = target;
+            }
+            StartCoroutine(Pop(_barrel.gameObject));
+
+            Vector2 tc = new Vector2(table.Center.x, table.Center.z);
+            var vikings = FindObjectsByType<VikingDrinker>(FindObjectsInactive.Exclude)
+                .Where(v => v.isActiveAndEnabled && !v.paused && v.GetComponent<PushLoop>() == null && v.GetComponent<PushVictim>() == null)
+                .OrderBy(v => (v.transform.position - table.Center).sqrMagnitude)
+                .Take(Mathf.Clamp(vikingCount, 1, 4))
+                .OrderBy(v => (Mathf.Atan2(v.transform.position.z - tc.y, v.transform.position.x - tc.x) * Mathf.Rad2Deg - 90f + 720f) % 360f)
+                .Select(v => new Viking
+                {
+                    t = v.transform, walker = v.GetComponent<WindmillWalker>(), drinker = v,
+                    homePos = v.transform.position, homeRot = v.transform.rotation, homeExt = v.GetComponent<WindmillWalker>().externalSpeed,
+                }).ToList();
+            foreach (var v in vikings) v.drinker.paused = true;
+
+            Vector3 center = new Vector3(table.Center.x, 0f, table.Center.z);
+            for (int i = 0; i < vikings.Count; i++)
+            {
+                float ang = (90f + 360f * (i + 0.5f) / vikings.Count) * Mathf.Deg2Rad;
+                Vector3 pos = center + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * gatherRadius;
+                vikings[i].gather = StartCoroutine(Gather(vikings[i], pos, center - pos));
+            }
+            while (_moving > 0 && BarrelAvailable) yield return null;
+
+            if (BarrelAvailable)
+            {
+                Vector3 top = new Vector3(table.Center.x, table.TopY, table.Center.z);
+                foreach (var v in vikings) v.drink = StartCoroutine(DrinkLoop(v, top, cupPrefab));
+                float t0 = Time.time;
+                while (BarrelAvailable && Time.time < t0 + duration) yield return null;
+            }
+
+            _stop = true;
+            foreach (var v in vikings)
+            {
+                if (v.gather != null) StopCoroutine(v.gather);
+                if (v.drink != null) StopCoroutine(v.drink);
+                if (v.drinkingFromBarrel) v.drinker.ResetEventDrinkPose();
+            }
+            foreach (var c in _cups) if (c != null) Destroy(c);
+
+            _moving = 0;
+            foreach (var v in vikings) StartCoroutine(Return(v));
+            if (BarrelAvailable)
+            {
+                for (float t = 0f; t < 0.4f && BarrelAvailable; t += Time.deltaTime)
+                {
+                    _barrel.localScale = fullScale * (1f - t / 0.4f);
+                    yield return null;
+                }
+                if (BarrelAvailable) Destroy(_barrel.gameObject);
+            }
+            PlayerBarrel = null;
+            table.eventLock = false;
             while (_moving > 0) yield return null;
         }
 
@@ -347,6 +437,7 @@ namespace BarJam.Characters
                 if (cup == null) continue;
                 v.drinkingFromBarrel = true;
                 yield return v.drinker.DrinkRoutine(cup, drinkSpeed, drinkSeconds, true);
+                drank?.Invoke();
                 v.drinkingFromBarrel = false;
             }
         }

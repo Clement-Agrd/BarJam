@@ -84,7 +84,7 @@ namespace BarJam.BonusEditor
                 for (int i = 0; i < list.arraySize; i++) if (list.GetArrayElementAtIndex(i).FindPropertyRelative("bonusOnly").boolValue) w = i;
                 if (w < 0) { list.arraySize++; w = list.arraySize - 1; }
                 var e = list.GetArrayElementAtIndex(w);
-                e.FindPropertyRelative("name").stringValue = "MINIGUN";
+                e.FindPropertyRelative("name").stringValue = "Minigun";
                 e.FindPropertyRelative("interval").floatValue = 0.055f;
                 e.FindPropertyRelative("spread").floatValue = 2.2f;
                 e.FindPropertyRelative("projectiles").intValue = 1;
