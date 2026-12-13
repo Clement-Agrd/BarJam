@@ -46555,7 +46555,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3070228219397203732, guid: 13d226cb07ecc27498b8422b5884cd56, type: 3}
       propertyPath: m_text
-      value: 'ZQSD
+      value: 'WASD
 
         Shift
 
