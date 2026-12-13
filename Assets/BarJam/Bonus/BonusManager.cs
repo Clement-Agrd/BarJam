@@ -19,6 +19,7 @@ namespace BarJam
         [SerializeField] private GameObject scoreModelPrefab;
         [Tooltip("Particles/Unlit material used for the bursts.")]
         [SerializeField] private Material fxMaterial;
+        public Material FxMaterial => fxMaterial;
 
         [Header("Bomb")]
         [SerializeField, Min(1f)] private float bombWaveSpeed = 26f;
@@ -47,7 +48,7 @@ namespace BarJam
             var options = System.Enum.GetValues(typeof(Kind)).Cast<Kind>().Where(k => k != last).ToList();
             Kind kind = options[Random.Range(0, options.Count)];
             last = kind;
-            hud.Announce("BONUS !", new Color(1f, 0.9f, 0.4f));
+            hud.Announce("A bonus!", new Color(1f, 0.9f, 0.4f));
             Drop(kind, origin);
         }
 
@@ -98,13 +99,13 @@ namespace BarJam
             Burst(position + Vector3.up * 0.9f, new Color(1f, 0.9f, 0.5f), Color.white, 40, 5f, 0.6f, 0.1f);
             switch (kind)
             {
-                case Kind.Bomb: hud.Announce("BOMBE !", new Color(1f, 0.45f, 0.1f)); StartCoroutine(Bomb(position)); break;
-                case Kind.SlowMotion: hud.Announce("RALENTI !", new Color(0.4f, 0.8f, 1f)); StartSlowMotion(); break;
+                case Kind.Bomb: hud.Announce("Boom!", new Color(1f, 0.45f, 0.1f)); StartCoroutine(Bomb(position)); break;
+                case Kind.SlowMotion: hud.Announce("Easy now...", new Color(0.4f, 0.8f, 1f)); StartSlowMotion(); break;
                 case Kind.ScoreBoost:
-                    hud.Announce("SCORE ×" + scoreFactor.ToString("0"), new Color(1f, 0.85f, 0.2f));
+                    hud.Announce("Points x" + scoreFactor.ToString("0") + "!", new Color(1f, 0.85f, 0.2f));
                     run.StartScoreBoost(scoreSeconds, scoreFactor);
                     break;
-                case Kind.Minigun: hud.Announce("MINIGUN !", new Color(1f, 0.3f, 0.25f)); weapons.GrantMinigun(minigunSeconds); break;
+                case Kind.Minigun: hud.Announce("The minigun!", new Color(1f, 0.3f, 0.25f)); weapons.GrantMinigun(minigunSeconds); break;
             }
         }
 
@@ -235,9 +236,9 @@ namespace BarJam
         private void Update()
         {
             lines.Clear();
-            if (run != null && run.ScoreBoostLeft > 0f) lines.Add($"SCORE ×{scoreFactor:0}   {run.ScoreBoostLeft:0}s");
-            if (slowRoutine != null) lines.Add($"RALENTI   {Mathf.Max(0f, slowEnd - Time.unscaledTime):0}s");
-            if (weapons != null && weapons.MinigunActive) lines.Add($"MINIGUN   {weapons.MinigunTimeLeft:0}s");
+            if (run != null && run.ScoreBoostLeft > 0f) lines.Add($"Points x{scoreFactor:0}   {run.ScoreBoostLeft:0} s");
+            if (slowRoutine != null) lines.Add($"Slow motion   {Mathf.Max(0f, slowEnd - Time.unscaledTime):0} s");
+            if (weapons != null && weapons.MinigunActive) lines.Add($"Minigun   {weapons.MinigunTimeLeft:0} s");
             hud.SetEffects(lines);
         }
     }

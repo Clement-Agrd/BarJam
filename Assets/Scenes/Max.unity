@@ -8230,6 +8230,106 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &758387857
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 758387860}
+  - component: {fileID: 758387859}
+  - component: {fileID: 758387858}
+  m_Layer: 0
+  m_Name: WaiterMode
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &758387858
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 758387857}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9059e7f4a7c2a4b42882b97b126401e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarJam.WaiterModeManager
+  player: {fileID: 2010582340}
+  weapons: {fileID: 2010582333}
+  run: {fileID: 2010582331}
+  effects: {fileID: 1588509227}
+  waiterPlayer: {fileID: 758387859}
+  bonusDirector: {fileID: 2043906974}
+  saboteurPrefab: {fileID: 4743789683651335287, guid: 4f1dcb332c6b78045bb409db832dcbba, type: 3}
+  buttonPrefab: {fileID: 919132149155446097, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+  refillPoint: {x: -9.5, y: 0, z: -9.7}
+  exitButtonPosition: {x: -11.4, y: 0.95, z: -9.7}
+  saboteurStart: {x: -2.5, y: 0, z: -3.5}
+  zone:
+    serializedVersion: 2
+    x: -18
+    y: -16
+    width: 17
+    height: 15
+  startGauge: 70
+  startingGunmen: 4
+  maxGunmen: 9
+  newGunmanEvery: 14
+--- !u!114 &758387859
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 758387857}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52f889c47e8776d43b433039e8b049c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarJam.WaiterPlayer
+  weapons: {fileID: 2010582333}
+  run: {fileID: 2010582331}
+  trayPrefab: {fileID: 2400277686797797535, guid: 33e2c98ce6a63b74c9dced2fa85ddf7a, type: 3}
+  markerMaterial: {fileID: 2100000, guid: b20082cb51fbe484ab1889f76c4db948, type: 2}
+  drinkPrefabs:
+  - {fileID: 5171760031327861457, guid: fb96fc407bcce3a42b4108d66d1c64de, type: 3}
+  - {fileID: 7420760664483387369, guid: 8918137c43327354a9c5f3c81dd03d45, type: 3}
+  - {fileID: 5361144202861621098, guid: acbc1dbdce710264dbae89fa3242b29b, type: 3}
+  - {fileID: 3743102052112638726, guid: 9eda5c5a562773949872e09502fe7fa1, type: 3}
+  - {fileID: 6295862395913786221, guid: 588f2a16275cdbd47a38d1f9af5f8290, type: 3}
+  - {fileID: 8385644454710727292, guid: 7137ff382f045ce49b7ff06a233f85e3, type: 3}
+  - {fileID: 7992457028068935779, guid: 70b0342d639ce0e48b45eb3bb99fabbf, type: 3}
+  barrelPrefab: {fileID: 1755932857410429260, guid: 86eb54abef9ea0447808fd77cf47e276, type: 3}
+  boardPrefab: {fileID: 596048896018837180, guid: 983b3b9cccef462468523f07a2dc2988, type: 3}
+  capacity: 6
+  reach: 4.2
+  refillRadius: 2.6
+  refillInterval: 0.3
+  shoveReach: 2
+  shoveCooldown: 0.9
+  stunSeconds: 2.2
+  trayHitPenalty: 3
+--- !u!4 &758387860
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 758387857}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &774864289
 GameObject:
   m_ObjectHideFlags: 0
@@ -15338,6 +15438,138 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1118922591}
   m_Mesh: {fileID: 3447038591770236762, guid: 4d74fcc78c195dc47821d167f91c65ef, type: 3}
+--- !u!1001 &1120097031
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 5.60641
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 3.46278
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      propertyPath: m_Name
+      value: EasterEggButton
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1120097035}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1120097034}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1120097033}
+  m_SourcePrefab: {fileID: 100100000, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+--- !u!1 &1120097032 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4bfb78e28170a6a4eb25825983578b9d, type: 3}
+  m_PrefabInstance: {fileID: 1120097031}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1120097033
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1120097032}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57cff151657274d4d8e98ddb43214403, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarJam.WaiterModeButton
+  manager: {fileID: 758387858}
+  pulseSpeed: 2.5
+--- !u!114 &1120097034
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1120097032}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3525de2048f7e1446bc73892330412f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarJam.BarTarget
+  kind: 4
+  hitsToBreak: 
+--- !u!65 &1120097035
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1120097032}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.14, y: 0.08, z: 0.14}
+  m_Center: {x: 0, y: 0.02, z: 0}
 --- !u!1 &1120459984
 GameObject:
   m_ObjectHideFlags: 0
@@ -30647,6 +30879,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c4a690717756b8642a383d91f8d3e4f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BarJam.BarWeapons
+--- !u!114 &2010582340 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5727905316787030790, guid: 3e504575247a1f441977218b59f0c617, type: 3}
+  m_PrefabInstance: {fileID: 2010582330}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa390862224ca294b922c8e6cdcece63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarJam.BarPlayerController
 --- !u!114 &2013958779
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -37297,3 +37540,5 @@ SceneRoots:
   - {fileID: 672976591}
   - {fileID: 2043906975}
   - {fileID: 1879528605}
+  - {fileID: 758387860}
+  - {fileID: 1120097031}

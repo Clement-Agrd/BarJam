@@ -8,7 +8,7 @@ namespace BarJam
         public enum TargetKind { Alcohol, Water, Customer, Soda, Bonus }
 
         [SerializeField] private TargetKind kind;
-        [Tooltip("Hits needed to break this target, per weapon (0 = Pistolet, 1 = Fusil de précision, 2 = Fusil à pompe). " +
+        [Tooltip("Hits needed to break this target, per weapon (0 = Pistol, 1 = Sniper rifle, 2 = Shotgun). " +
                  "Empty = breaks at the first hit. Hits from different weapons add up.")]
         [SerializeField] private int[] hitsToBreak = new int[0];
         private float nextScream;

@@ -25,6 +25,9 @@ namespace BarJam.Characters
 
         private bool CanContinue => run == null || !run.IsGameOver;
 
+        /// <summary>While true no new event starts (waiter mode runs its own).</summary>
+        public bool paused;
+
         IEnumerator Start()
         {
             yield return null; yield return null; yield return null;
@@ -50,6 +53,7 @@ namespace BarJam.Characters
                 while (shotContest != null && shotContest.IsRunning && CanContinue) yield return null;
                 if (!CanContinue) yield break;
 
+                while (paused && CanContinue) yield return null;
                 yield return delivery.Run(Random.value < waterBarrelShare ? BarrelEvent.Kind.Water : BarrelEvent.Kind.Beer);
                 yield return new WaitForSeconds(Random.Range(pause.x, pause.y));
             }
@@ -61,6 +65,7 @@ namespace BarJam.Characters
             while (CanContinue && shotContest != null)
             {
                 int previous = shotContest.StartedCount;
+                while (paused && CanContinue) yield return null;
                 yield return shotContest.RunEvent();
                 float delay = shotContest.StartedCount > previous ? RandomDelay(betweenContests) : 1.5f;
                 yield return new WaitForSeconds(delay);

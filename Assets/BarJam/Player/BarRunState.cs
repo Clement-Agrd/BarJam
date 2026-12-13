@@ -23,6 +23,11 @@ namespace BarJam
         public int Streak { get; private set; }
         public int Multiplier => Mathf.Min(1 + Streak / bottlesPerMultiplier, maxMultiplier);
         public bool IsGameOver => Gauge <= 0f;
+
+        /// <summary>Waiter mode: the player serves the drinks. Customers drinking costs nothing, the gauge slowly drains instead.</summary>
+        public bool WaiterMode { get; set; }
+        [SerializeField, Min(0f)] private float waiterDrainPerSecond = 0.7f;
+        [SerializeField, Min(0f)] private float bottleLostPenalty = 12f;
         public float ScoreBoostFactor => Time.unscaledTime < scoreBoostUntil ? scoreBoostFactor : 1f;
         public float ScoreBoostLeft => Mathf.Max(0f, scoreBoostUntil - Time.unscaledTime);
         public bool IsSomeoneDrinking => Time.time - lastDrinkTime < 0.12f;
@@ -62,9 +67,30 @@ namespace BarJam
             scoreBoostUntil = Time.unscaledTime + seconds;
         }
 
+        public void ResetStreak() => Streak = 0;
+
+        /// <summary>Takes some of the gauge without touching the score (waiter mode: the tray was hit).</summary>
+        public void Hurt(float amount) => Gauge = Mathf.Max(0f, Gauge - amount);
+
+        public void SetGauge(float value) => Gauge = Mathf.Clamp(value, 0f, 100f);
+
+        /// <summary>One of the player's bottles was broken (waiter mode).</summary>
+        public void BottleLost()
+        {
+            if (IsGameOver) return;
+            Streak = 0;
+            Gauge = Mathf.Max(0f, Gauge - bottleLostPenalty);
+        }
+
+        private void Update()
+        {
+            if (WaiterMode && !IsGameOver)
+                Gauge = Mathf.Max(0f, Gauge - waiterDrainPerSecond * Time.deltaTime);
+        }
+
         public void ReportDrinking(float seconds)
         {
-            if (IsGameOver || seconds <= 0f)
+            if (WaiterMode || IsGameOver || seconds <= 0f)
                 return;
 
             Streak = 0;

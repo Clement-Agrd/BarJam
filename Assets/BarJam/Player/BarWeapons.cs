@@ -40,9 +40,9 @@ namespace BarJam
         [SerializeField] private GameObject[] models = Array.Empty<GameObject>();
         [SerializeField] private Weapon[] weapons =
         {
-            new Weapon { name = "Pistolet", interval = 0.22f, spread = 1.35f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f, projectileScale = 1f },
-            new Weapon { name = "Fusil de précision", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f, aimFieldOfView = 22f, damageProfile = DamageProfile.Rifle },
-            new Weapon { name = "Fusil à pompe", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f, damageProfile = DamageProfile.Shotgun }
+            new Weapon { name = "Pistol", interval = 0.22f, spread = 1.35f, projectiles = 1, range = 28f, repeatWhileHeld = true, projectileSpeed = 34f, projectileScale = 1f },
+            new Weapon { name = "Sniper rifle", interval = 0.6f, spread = 0f, projectiles = 1, range = 55f, projectileSpeed = 84f, projectileScale = 1.5f, aimFieldOfView = 22f, damageProfile = DamageProfile.Rifle },
+            new Weapon { name = "Shotgun", interval = 0.8f, spread = 5f, projectiles = 7, range = 10f, projectileSpeed = 42f, projectileScale = 0.6f, damageProfile = DamageProfile.Shotgun }
         };
 
         [Header("Dégâts du fusil à pompe")]
@@ -137,7 +137,14 @@ namespace BarJam
         private float lastShot = float.NegativeInfinity;
         private float lastImpact = float.NegativeInfinity;
 
-        public string WeaponName => weapons[weaponIndex].name;
+        public string WeaponName => string.IsNullOrEmpty(NameOverride) ? weapons[weaponIndex].name : NameOverride;
+
+        /// <summary>Another mode (the waiter mode) can replace the shooting: set a handler for the fire button.</summary>
+        public System.Action<bool, bool> FireOverride;
+        [System.NonSerialized] public string NameOverride;
+        public bool Locked;
+        public GameObject ViewModelRoot => viewModel != null ? viewModel.gameObject : null;
+        public GameObject PistolModel => models.Length > 0 ? models[0] : null;
         public float SecondsSinceShot => Time.time - lastShot;
         public float SecondsSinceImpact => Time.time - lastImpact;
         public ShotResult LastShotResult { get; private set; }
@@ -238,6 +245,7 @@ namespace BarJam
 
         internal void UpdateAim(bool held, float deltaTime)
         {
+            if (Locked) held = false;
             float zoom = weapons[weaponIndex].aimFieldOfView;
             IsAiming = held && zoom > 0f;
             view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, IsAiming ? zoom : normalFieldOfView, 200f * deltaTime);
@@ -251,6 +259,7 @@ namespace BarJam
 
         public void TryFire(bool pressed, bool held)
         {
+            if (FireOverride != null) { FireOverride(pressed, held); return; }
             Weapon weapon = weapons[weaponIndex];
             if (run.IsGameOver || Time.time < nextShot || !(pressed || (held && weapon.repeatWhileHeld)))
                 return;

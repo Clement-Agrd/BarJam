@@ -187,7 +187,7 @@ namespace BarJam.Characters
 
         private IEnumerator Flee()
         {
-            if (manager != null) manager.Say("IL S'ENFUIT !", new Color(1f, 0.5f, 0.4f));
+            if (manager != null) manager.Say("He is running!", new Color(1f, 0.5f, 0.4f));
             var player = FindAnyObjectByType<BarPlayerController>();
             Vector3 away = player != null ? transform.position - player.transform.position : -transform.forward;
             away.y = 0f;
