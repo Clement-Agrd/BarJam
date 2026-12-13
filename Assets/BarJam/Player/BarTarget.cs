@@ -5,7 +5,7 @@ namespace BarJam
     [DisallowMultipleComponent]
     public sealed class BarTarget : MonoBehaviour
     {
-        public enum TargetKind { Alcohol, Water, Customer, Soda }
+        public enum TargetKind { Alcohol, Water, Customer, Soda, Bonus }
 
         [SerializeField] private TargetKind kind;
         [Tooltip("Hits needed to break this target, per weapon (0 = Pistolet, 1 = Fusil de précision, 2 = Fusil à pompe). " +
@@ -28,6 +28,14 @@ namespace BarJam
 
         internal bool ApplyHit(int weaponIndex, float strength = 1f)
         {
+            if (kind == TargetKind.Bonus)
+            {
+                // the bonus waiter: no penalty, he just reacts (and gives his bonus)
+                foreach (var reaction in GetComponents<IShotReaction>())
+                    reaction.OnShot();
+                return true;
+            }
+
             if (kind == TargetKind.Customer)
             {
                 // customers do not disappear, but they can react (a viking getting red...)

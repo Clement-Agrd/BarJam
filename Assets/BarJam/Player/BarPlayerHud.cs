@@ -7,7 +7,6 @@ namespace BarJam
     {
         [SerializeField] private BarRunState run;
         [SerializeField] private BarWeapons weapons;
-        [SerializeField] private RectTransform gaugeFill;
         [SerializeField] private Text score;
         [SerializeField] private Text weapon;
         [SerializeField] private Text crosshair;
@@ -20,7 +19,6 @@ namespace BarJam
 
         private void LateUpdate()
         {
-            gaugeFill.anchorMax = new Vector2(run.Gauge / 100f, 1f);
             if (displayedScore != run.Score || displayedStreak != run.Streak)
             {
                 displayedScore = run.Score;

@@ -132,7 +132,7 @@ namespace BarJam
 
             weapons.UpdateAim(aim.IsPressed(), deltaTime);
             RotateView(deltaTime);
-            Move(deltaTime);
+            Move(deltaTime / Mathf.Max(0.2f, Time.timeScale));   // the player keeps his normal speed during the slow motion
             weapons.TryFire(fire.WasPressedThisFrame(), fire.IsPressed());
         }
 

@@ -29,6 +29,7 @@ namespace BarJam
             public DamageProfile damageProfile;
             public GameObject casingModel;
             [Min(0.01f)] public float casingScale;
+            public bool bonusOnly;
         }
 
         public enum ShotResult { Miss, Alcohol, Error, Damaged }
@@ -141,6 +142,7 @@ namespace BarJam
         public float SecondsSinceImpact => Time.time - lastImpact;
         public ShotResult LastShotResult { get; private set; }
         public bool IsAiming { get; private set; }
+        public Camera View => view;
         internal float AimSensitivity => Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad * 0.5f) /
             Mathf.Tan(normalFieldOfView * Mathf.Deg2Rad * 0.5f);
 
@@ -160,17 +162,72 @@ namespace BarJam
                 return;
 
             float kick = 1f - Mathf.Clamp01(SecondsSinceShot / 0.16f);
-            viewModel.localPosition = modelRestPosition + Vector3.back * (kick * 0.11f);
+            viewModel.localPosition = modelRestPosition + Vector3.back * (kick * (MinigunActive ? 0.03f : 0.11f));
+            SpinBarrels();
         }
 
         public void SelectRelative(int direction)
         {
-            weaponIndex = (weaponIndex + direction + weapons.Length) % weapons.Length;
+            int count = weapons.Length;
+            if (direction != 0)
+            {
+                if (MinigunActive) return;          // the bonus weapon cannot be swapped away
+                do weaponIndex = (weaponIndex + direction + count) % count;
+                while (weapons[weaponIndex].bonusOnly);
+            }
+            ShowCurrentModel();
+        }
+
+        private void ShowCurrentModel()
+        {
             for (int i = 0; i < models.Length; i++)
             {
                 if (models[i] != null)
                     models[i].SetActive(i == weaponIndex);
             }
+        }
+
+        // ------------------------------------------------------------------ minigun bonus
+
+        private float minigunUntil;
+        private int weaponBeforeMinigun;
+        private float barrelSpin;
+
+        public bool MinigunActive => minigunUntil > 0f;
+        public float MinigunTimeLeft => MinigunActive ? Mathf.Max(0f, minigunUntil - Time.unscaledTime) : 0f;
+
+        /// <summary>Gives the minigun (the weapon flagged "bonusOnly") for a limited time.</summary>
+        public void GrantMinigun(float seconds)
+        {
+            int bonus = System.Array.FindIndex(weapons, w => w.bonusOnly);
+            if (bonus < 0) return;
+            if (!MinigunActive) weaponBeforeMinigun = weaponIndex;
+            weaponIndex = bonus;
+            minigunUntil = Time.unscaledTime + seconds;
+            ShowCurrentModel();
+        }
+
+        private void EndMinigun()
+        {
+            minigunUntil = 0f;
+            weaponIndex = weaponBeforeMinigun;
+            ShowCurrentModel();
+        }
+
+        private void Update()
+        {
+            if (MinigunActive && (Time.unscaledTime >= minigunUntil || run.IsGameOver))
+                EndMinigun();
+        }
+
+        private void SpinBarrels()
+        {
+            if (!MinigunActive || weaponIndex >= models.Length || models[weaponIndex] == null) return;
+            var barrels = models[weaponIndex].transform.Find("Minigun_canon");
+            if (barrels == null) return;
+            float target = SecondsSinceShot < 0.2f ? 1500f : 0f;
+            barrelSpin = Mathf.MoveTowards(barrelSpin, target, 3200f * Time.deltaTime);
+            barrels.Rotate(0f, 0f, barrelSpin * Time.deltaTime, Space.Self);
         }
 
         internal void UpdateAim(bool held, float deltaTime)

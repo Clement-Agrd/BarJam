@@ -61,8 +61,10 @@ namespace BarJam
             if (!on) return;
 
             float H = root.rect.height, W = root.rect.width, imgW = H * aspect;
-            Place(pic, new Vector2(-imgW / 2f, -H / 2f), new Vector2(imgW / 2f, H / 2f));
-            Vector2 c = new Vector2((circleCentre.x - 0.5f) * imgW, (circleCentre.y - 0.5f) * H);
+            // the image is shifted so that the centre of its crosshair sits exactly at the screen centre (where the shot goes)
+            Vector2 shift = new Vector2((0.5f - circleCentre.x) * imgW, (0.5f - circleCentre.y) * H);
+            Place(pic, new Vector2(-imgW / 2f, -H / 2f) + shift, new Vector2(imgW / 2f, H / 2f) + shift);
+            Vector2 c = Vector2.zero;
             float r = circleRadius * H;
             Place(hole, c - Vector2.one * r, c + Vector2.one * r);
             // four black panels around the hole's square
